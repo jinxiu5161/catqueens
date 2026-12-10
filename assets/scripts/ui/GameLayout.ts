@@ -1,11 +1,10 @@
 /**
- * Shared game-frame layout (1080×1920 design space), aligned to Figma 21:53.
- * Content column left edge aligns brand / level / rules / board.
+ * Shared game-frame layout (1080×1920 design space).
+ * Vertical rhythm: safe top → brand → level → rules → progress → board → footer.
  */
 export const GAME_UI = {
   designW: 1080,
   designH: 1920,
-  /** Inner content width; left = -contentW/2. Board must use this same width. */
   contentW: 960,
   get left(): number {
     return -this.contentW / 2;
@@ -14,7 +13,12 @@ export const GAME_UI = {
     return this.contentW / 2;
   },
 
-  brandY: 910,
+  /** Notch / status-bar clearance from screen top (+designH/2). */
+  topSafe: 100,
+
+  get brandY(): number {
+    return this.designH / 2 - this.topSafe - 22;
+  },
   brandIcon: 40,
   brandGap: 12,
   brandFont: 28,
@@ -25,34 +29,45 @@ export const GAME_UI = {
   heartSize: 26,
   heartGap: 6,
 
-  levelY: 848,
-  levelFont: 50,
+  /** Gaps between major HUD blocks (center-to-center / edge-to-edge). */
+  gapBrandToLevel: 58,
+  get levelY(): number {
+    return this.brandY - this.gapBrandToLevel;
+  },
+  levelFont: 48,
   badgeW: 100,
   badgeH: 34,
   badgeGap: 14,
 
-  /** Rules card — sit closer under level+badge. */
-  rulesY: 710,
-  rulesH: 200,
-  rulesPad: 14,
-  rulesGapBelow: 24,
+  gapLevelToRules: 52,
+  rulesH: 190,
+  rulesPad: 12,
+  get rulesY(): number {
+    // Center of rules card: below level baseline + half card.
+    return this.levelY - this.levelFont / 2 - this.gapLevelToRules - this.rulesH / 2;
+  },
 
-  /** Progress row center Y */
+  gapRulesToProgress: 40,
   get progressY(): number {
-    return this.rulesY - this.rulesH / 2 - this.rulesGapBelow - 20;
+    return this.rulesY - this.rulesH / 2 - this.gapRulesToProgress - 18;
   },
   progressIcon: 40,
   progressBarH: 16,
 
-  /** Extra space between progress and board top. */
-  boardGapBelowProgress: 52,
+  /** Progress → board top. */
+  boardGapBelowProgress: 64,
 
-  footerY: -780,
-  topBtnH: 72,
-  bottomBtnH: 64,
+  /** Board bottom → first footer row. */
+  footerGapBelowBoard: 18,
+
+  topBtnH: 92,
+  bottomBtnH: 84,
   btnGapX: 16,
-  btnGapY: 14,
+  btnGapY: 12,
   get btnW(): number {
     return (this.contentW - this.btnGapX) / 2;
+  },
+  get footerStackH(): number {
+    return this.topBtnH + this.btnGapY + this.bottomBtnH;
   },
 } as const;

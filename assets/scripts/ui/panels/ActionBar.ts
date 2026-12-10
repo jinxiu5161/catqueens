@@ -33,8 +33,7 @@ function hex(c: string): Color {
 }
 
 /**
- * Figma footer 21:58 — top row (icon+label) shorter stack; bottom row CTA.
- * Heights follow design: top ~72, bottom ~64 in 1080 space.
+ * Footer 2×2 — taller home/hint/next; Y placed by GameController under the board.
  */
 @ccclass('ActionBar')
 export class ActionBar extends Component {
@@ -42,12 +41,14 @@ export class ActionBar extends Component {
   private applyBtn: Node | null = null;
   private ticketLabel: Label | null = null;
   private ticket = 0;
+  private barRoot: Node | null = null;
 
   onLoad(): void {
     const bar = new Node('BarRoot');
     bar.layer = this.node.layer;
-    bar.addComponent(UITransform).setContentSize(GAME_UI.contentW, 200);
-    bar.setPosition(0, GAME_UI.footerY, 0);
+    bar.addComponent(UITransform).setContentSize(GAME_UI.contentW, GAME_UI.footerStackH + 8);
+    bar.setPosition(0, -700, 0);
+    this.barRoot = bar;
     this.node.addChild(bar);
 
     const w = GAME_UI.btnW;
@@ -122,6 +123,11 @@ export class ActionBar extends Component {
 
   setHandlers(handlers: ActionBarHandlers): void {
     this.handlers = handlers;
+  }
+
+  /** Center Y of the 2-row footer stack (design space). */
+  setBarY(y: number): void {
+    if (this.barRoot) this.barRoot.setPosition(0, y, 0);
   }
 
   setApplyVisible(visible: boolean): void {

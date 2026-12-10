@@ -402,25 +402,34 @@ export class GameController extends Component {
     root.addChild(bg);
     void Color;
 
-    const boardNode = new Node('Board');
-    boardNode.layer = root.layer;
-    // Same width as rules card (GAME_UI.contentW) so L/R edges align; don't shrink via height.
-    const side = Math.min(GAME_UI.contentW, Math.max(640, visible.width - 80));
-    const boardY = GAME_UI.progressY - GAME_UI.boardGapBelowProgress - side / 2;
-    boardNode.setPosition(0, boardY, 0);
-    this.boardView = boardNode.addComponent(BoardView);
-    this.boardView.boardSizePx = side;
-    root.addChild(boardNode);
-
     const hudNode = new Node('HUD');
     hudNode.layer = root.layer;
     this.hud = hudNode.addComponent(GameHUD);
     root.addChild(hudNode);
 
+    const boardNode = new Node('Board');
+    boardNode.layer = root.layer;
+    // Fit board between progress and footer; keep width = content column when possible.
+    const boardTop = GAME_UI.progressY - 16 - GAME_UI.boardGapBelowProgress;
+    const bottomSafe = 40;
+    const footerH = GAME_UI.footerStackH;
+    const boardBottomMax =
+      -visible.height / 2 + bottomSafe + footerH + GAME_UI.footerGapBelowBoard;
+    const maxSide = Math.max(480, boardTop - boardBottomMax);
+    const side = Math.min(GAME_UI.contentW, maxSide, Math.max(560, visible.width - 80));
+    const boardY = boardTop - side / 2;
+    boardNode.setPosition(0, boardY, 0);
+    this.boardView = boardNode.addComponent(BoardView);
+    this.boardView.boardSizePx = side;
+    root.addChild(boardNode);
+
     const barNode = new Node('ActionBar');
     barNode.layer = root.layer;
     this.actionBar = barNode.addComponent(ActionBar);
     root.addChild(barNode);
+    const boardBottom = boardY - side / 2;
+    const footerY = boardBottom - GAME_UI.footerGapBelowBoard - footerH / 2;
+    this.actionBar.setBarY(footerY);
 
     const failNode = new Node('FailRevive');
     failNode.layer = root.layer;

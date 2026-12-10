@@ -241,7 +241,7 @@ export class BoardView extends Component {
     if (!this.catLayer) return;
     let n = this.catSprites.get(index);
     if (!n || !n.isValid) {
-      n = mountUiSlice(this.catLayer, 'pieceCat', x, y, size, `cat-${index}`);
+      n = mountUiSlice(this.catLayer, 'brandCat', x, y, size, `cat-${index}`);
       this.catSprites.set(index, n);
     } else {
       n.setPosition(x, y, 0);
