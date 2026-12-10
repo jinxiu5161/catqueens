@@ -4,15 +4,15 @@ Cocos Creator **3.8.x** + TypeScript 单机逻辑解谜（iOS / Android）。
 
 规则：每行一只猫、每列一只猫、每个连通色区一只猫；任意两猫不可八方向相邻。
 
-## 打开工程
+## 打开工程 · 预览 · 出包
 
-详见 [`docs/COCOS_SETUP.md`](docs/COCOS_SETUP.md)。
+完整步骤见 [`docs/COCOS_SETUP.md`](docs/COCOS_SETUP.md)。
 
 1. 用 **Cocos Creator 3.8.5** 打开本仓库根目录  
-2. 按文档创建 `Boot` / `MainMenu` / `Game` / `CatBook` / `Settings` 五个场景并挂载对应脚本  
-3. 启动场景设为 `Boot`，预览或构建 App  
+2. 创建 `Boot` / `MainMenu` / `Game` / `CatBook` / `Settings` 五个场景并挂载对应脚本  
+3. 启动场景设为 `Boot` → 点**预览**；出包用 **项目 → 构建发布**  
 
-> 场景文件需在编辑器中创建一次（脚本已全部就绪，UI 由代码运行时搭建）。
+> 场景文件需在本机编辑器创建一次（脚本已就绪，棋盘/HUD 由运行时搭建）。云端 Agent 无法替你点 Creator。
 
 ## 目录
 
@@ -45,7 +45,7 @@ npx vitest run                   # 核心规则单测
 - HintService：仅确定性提示（唯一解下的必放格）  
 - BoardView + 手势：单击×、双击放猫、滑动标×、长按高亮  
 - 平台层：`MockPlatformAdapter`（广告/IAP 可替换）  
-- 首发包：**50** 关唯一解样例（可再生成扩展）  
+- 首发包：**500** 关唯一解（可 `npm run generate:levels` 再生成）   
 
 **不做**：每日任务、体力、金币、自建服务端。
 
