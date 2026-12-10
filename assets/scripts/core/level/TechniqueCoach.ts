@@ -28,7 +28,8 @@ export interface CoachStep {
   messageKey: string;
 }
 
-const MAX_COACH_TARGETS = 4;
+/** Allow a full「周围八格」cascade band on T3-style exclude steps. */
+const MAX_COACH_TARGETS = 8;
 
 function regionBuckets(level: LevelDefinition): number[][] {
   const buckets: number[][] = Array.from({ length: level.size }, () => []);
