@@ -28,6 +28,7 @@ const ZH_CN: Record<string, string> = {
   'heart.lost': '放猫错误，剩余红心 {n}',
   'hint.forced_cell': '这一格必然是猫',
   'hint.cascade_exclude': '放好后这些格子都不能再放——先叉掉 {n} 格',
+  'hint.technique_exclude': '按当前技巧可以先叉掉 {n} 格',
   'hint.unsolvable': '你现在的标记让局面无解了（本关仍有唯一解），请撤销或清空',
   'hint.no_deterministic': '暂无确定性提示',
   'hint.no_ticket': '提示券不足',

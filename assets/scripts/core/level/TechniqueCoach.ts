@@ -28,8 +28,8 @@ export interface CoachStep {
   messageKey: string;
 }
 
-/** Allow a full「周围八格」cascade band on T3-style exclude steps. */
-const MAX_COACH_TARGETS = 8;
+/** T4 pigeon bands can be 9+ foreign cells; keep headroom past「周围八格」. */
+const MAX_COACH_TARGETS = 12;
 
 function regionBuckets(level: LevelDefinition): number[][] {
   const buckets: number[][] = Array.from({ length: level.size }, () => []);

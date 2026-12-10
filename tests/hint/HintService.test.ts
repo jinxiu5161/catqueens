@@ -6,6 +6,10 @@ import {
 } from '../../assets/scripts/core/hint/HintService';
 import { emptyBoard } from '../../assets/scripts/core/puzzle/PuzzleTypes';
 import { firstForcedPlacement } from '../../assets/scripts/core/level/LevelDifficulty';
+import {
+  findBestPigeonExclude,
+  findCoachStep,
+} from '../../assets/scripts/core/level/TechniqueCoach';
 
 describe('HintService cascade exclude', () => {
   const level26 = STARTER_LEVELS.levels.find((l) => l.id === 26)!;
@@ -37,5 +41,30 @@ describe('HintService cascade exclude', () => {
       expect(board[i]).toBe('EMPTY');
       expect(all).toContain(i);
     }
+  });
+});
+
+describe('HintService T4 pigeon exclude', () => {
+  const level51 = STARTER_LEVELS.levels.find((l) => l.id === 51)!;
+
+  it('L51 empty board hints all 9 three-region pigeon × cells', () => {
+    const pig = findBestPigeonExclude(level51, 3)!;
+    expect(pig.excludeCells).toHaveLength(9);
+
+    const hint = hintService.getHint(level51, emptyBoard(level51.size));
+    expect(hint.status).toBe('AVAILABLE');
+    expect(hint.suggestedAction?.type).toBe('BULK_EXCLUDE');
+    expect(hint.explanationKey).toBe('hint.technique_exclude');
+    expect(hint.targetCells).toHaveLength(9);
+    expect([...hint.targetCells].sort((a, b) => a - b)).toEqual(
+      [...pig.excludeCells].sort((a, b) => a - b),
+    );
+  });
+
+  it('L51 interactive coach asks for all 9 pigeon × cells', () => {
+    const step = findCoachStep(level51, 'T4');
+    expect(step).not.toBeNull();
+    expect(step!.action).toBe('EXCLUDE');
+    expect(step!.targetCells).toHaveLength(9);
   });
 });

@@ -3,15 +3,20 @@ import { colOf, rowOf } from '../puzzle/PuzzleTypes';
 import { neighborIndexes } from '../puzzle/PuzzleRules';
 import { puzzleSolver } from '../puzzle/PuzzleSolver';
 import { firstForcedPlacement } from '../level/LevelDifficulty';
+import {
+  findBestLinePinExclude,
+  findBestPigeonExclude,
+} from '../level/TechniqueCoach';
 import type { HintResult } from './HintTypes';
 
-/** Match T3 copy「周围八格」— one hint should clear a satisfying cascade band. */
+/** Match T3 copy「周围八格」— one cascade hint clears a satisfying band. */
 const MAX_CASCADE_HINT_TARGETS = 8;
 
 /**
  * Deterministic hints:
- * 1) If placed cats already force EMPTY cells via row/col/region/adj, suggest × (BULK_EXCLUDE).
- * 2) Else highlight a forced EMPTY cell that must be CAT.
+ * 1) If placed cats force EMPTY cells via row/col/region/adj, suggest × (cascade).
+ * 2) Else for T1/T2/T4, suggest the full technique exclude band (line-pin / pigeon).
+ * 3) Else highlight a forced EMPTY cell that must be CAT.
  */
 export class HintService {
   getHint(level: LevelDefinition, board: CellState[]): HintResult {
@@ -42,19 +47,12 @@ export class HintService {
 
     const cascade = pickCascadeExcludes(level, board, MAX_CASCADE_HINT_TARGETS);
     if (cascade.length > 0) {
-      return {
-        level: 1,
-        status: 'AVAILABLE',
-        targetCells: cascade,
-        explanationKey: 'hint.cascade_exclude',
-        explanationArgs: { n: cascade.length },
-        suggestedAction: {
-          type: 'BULK_EXCLUDE',
-          before: cascade.map((index) => ({ index, state: 'EMPTY' as const })),
-          after: cascade.map((index) => ({ index, state: 'EXCLUDED' as const })),
-          timestamp: Date.now(),
-        },
-      };
+      return bulkExcludeHint(cascade, 'hint.cascade_exclude');
+    }
+
+    const technique = pickTechniqueExcludes(level, board);
+    if (technique.length > 0) {
+      return bulkExcludeHint(technique, 'hint.technique_exclude');
     }
 
     const solution = solve.solutions[0] ?? [];
@@ -88,6 +86,63 @@ export class HintService {
       },
     };
   }
+}
+
+function bulkExcludeHint(cells: number[], explanationKey: string): HintResult {
+  return {
+    level: 1,
+    status: 'AVAILABLE',
+    targetCells: cells,
+    explanationKey,
+    explanationArgs: { n: cells.length },
+    suggestedAction: {
+      type: 'BULK_EXCLUDE',
+      before: cells.map((index) => ({ index, state: 'EMPTY' as const })),
+      after: cells.map((index) => ({ index, state: 'EXCLUDED' as const })),
+      timestamp: Date.now(),
+    },
+  };
+}
+
+/** Still-EMPTY cells from the curriculum technique band (uncapped pigeon/line-pin). */
+export function pickTechniqueExcludes(
+  level: LevelDefinition,
+  board: CellState[],
+): number[] {
+  const tech = level.technique;
+  const keepEmpty = (cells: number[]): number[] =>
+    cells.filter((i) => board[i] === 'EMPTY').sort((a, b) => a - b);
+
+  if (tech === 'T4') {
+    const p3 = findBestPigeonExclude(level, 3);
+    if (p3) {
+      const cells = keepEmpty(p3.excludeCells);
+      if (cells.length > 0) return cells;
+    }
+    const p2 = findBestPigeonExclude(level, 2);
+    if (p2) {
+      const cells = keepEmpty(p2.excludeCells);
+      if (cells.length > 0) return cells;
+    }
+  }
+
+  if (tech === 'T2') {
+    const p2 = findBestPigeonExclude(level, 2);
+    if (p2) {
+      const cells = keepEmpty(p2.excludeCells);
+      if (cells.length > 0) return cells;
+    }
+  }
+
+  if (tech === 'T1') {
+    const pin = findBestLinePinExclude(level);
+    if (pin) {
+      const cells = keepEmpty(pin.excludeCells);
+      if (cells.length > 0) return cells;
+    }
+  }
+
+  return [];
 }
 
 /**
