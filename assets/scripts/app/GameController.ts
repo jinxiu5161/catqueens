@@ -125,24 +125,13 @@ export class GameController extends Component {
     });
 
     this.actionBar.setHandlers({
-      onUndo: () => {
-        if (this.coach) return;
-        this.message = '';
-        this.session.undo();
-      },
-      onRedo: () => {
-        if (this.coach) return;
-        this.session.redo();
+      onHome: () => {
+        if (this.coach) this.clearCoach();
+        SceneRouter.load('MainMenu');
       },
       onHint: () => {
         if (this.coach) return;
         this.handleHint();
-      },
-      onClear: () => {
-        if (this.coach) return;
-        this.message = '';
-        this.boardView.setHintCells([]);
-        this.session.clearBoard();
       },
       onNext: () => {
         if (this.coach) return;
@@ -155,6 +144,21 @@ export class GameController extends Component {
         this.actionBar.setApplyVisible(false);
         this.message = '';
         this.onSession(snap);
+      },
+      onUndo: () => {
+        if (this.coach) return;
+        this.message = '';
+        this.session.undo();
+      },
+      onRedo: () => {
+        if (this.coach) return;
+        this.session.redo();
+      },
+      onClear: () => {
+        if (this.coach) return;
+        this.message = '';
+        this.boardView.setHintCells([]);
+        this.session.clearBoard();
       },
     });
 
@@ -374,6 +378,7 @@ export class GameController extends Component {
     else if (snap.validation.conflicts[0]) msg = i18n.t(snap.validation.conflicts[0].messageKey);
     this.message = msg;
     this.hud.render(snap, msg);
+    this.actionBar.setTicketCount(snap.tickets);
     this.failPanel.render(snap);
     if (this.coach) this.refreshCoachSpotlight();
   }
@@ -398,9 +403,9 @@ export class GameController extends Component {
 
     const boardNode = new Node('Board');
     boardNode.layer = root.layer;
-    boardNode.setPosition(0, -40, 0);
+    boardNode.setPosition(0, -80, 0);
     this.boardView = boardNode.addComponent(BoardView);
-    const side = Math.min(visible.width * 0.9, visible.height * 0.48, 920);
+    const side = Math.min(visible.width * 0.88, visible.height * 0.42, 900);
     this.boardView.boardSizePx = side;
     root.addChild(boardNode);
 

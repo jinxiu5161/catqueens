@@ -3,6 +3,7 @@ import {
   Button,
   Color,
   Component,
+  Graphics,
   Label,
   Node,
   UITransform,
@@ -13,42 +14,85 @@ import { BOARD_THEME } from '../board/BoardTheme';
 const { ccclass } = _decorator;
 
 export interface ActionBarHandlers {
-  onUndo: () => void;
-  onRedo: () => void;
+  onHome: () => void;
   onHint: () => void;
-  onClear: () => void;
-  onNext: () => void;
   onApplyHint: () => void;
+  onNext: () => void;
+  /** Kept for undo/redo/clear if needed later; not shown in Figma footer. */
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onClear?: () => void;
 }
 
+function hex(c: string): Color {
+  const out = new Color();
+  out.fromHEX(c);
+  return out;
+}
+
+/**
+ * Figma footer: 2×2 — 返回主页 | 提示 / 应用提示(+券) | 下一关
+ */
 @ccclass('ActionBar')
 export class ActionBar extends Component {
   private handlers: ActionBarHandlers | null = null;
   private applyBtn: Node | null = null;
+  private ticketLabel: Label | null = null;
+  private ticket = 0;
 
   onLoad(): void {
     const bar = new Node('BarRoot');
     bar.layer = this.node.layer;
-    bar.addComponent(UITransform).setContentSize(1000, 120);
-    bar.setPosition(0, -720, 0);
+    bar.addComponent(UITransform).setContentSize(1000, 220);
+    bar.setPosition(0, -760, 0);
     this.node.addChild(bar);
 
-    const specs: Array<{ key: string; label: string; handler: keyof ActionBarHandlers; x: number }> = [
-      { key: 'undo', label: 'btn.undo', handler: 'onUndo', x: -400 },
-      { key: 'redo', label: 'btn.redo', handler: 'onRedo', x: -240 },
-      { key: 'hint', label: 'btn.hint', handler: 'onHint', x: -80 },
-      { key: 'clear', label: 'btn.clear', handler: 'onClear', x: 80 },
-      { key: 'next', label: 'btn.next', handler: 'onNext', x: 280 },
-    ];
+    this.makeFilledButton(bar, 'home', i18n.t('btn.home'), -220, 55, 400, 78, {
+      fill: BOARD_THEME.buttonHomeBg,
+      stroke: BOARD_THEME.buttonHomeStroke,
+      text: BOARD_THEME.button,
+    }, () => this.handlers?.onHome());
 
-    for (const s of specs) {
-      this.makeButton(bar, s.key, i18n.t(s.label), s.x, () => this.handlers?.[s.handler]());
-    }
+    this.makeFilledButton(bar, 'hint', i18n.t('btn.hint'), 220, 55, 400, 78, {
+      fill: BOARD_THEME.buttonHintBg,
+      stroke: BOARD_THEME.buttonHintBg,
+      text: BOARD_THEME.accent,
+    }, () => this.handlers?.onHint());
 
-    this.applyBtn = this.makeButton(bar, 'apply', i18n.t('btn.apply_hint'), 420, () =>
-      this.handlers?.onApplyHint(),
-    );
+    this.applyBtn = this.makeFilledButton(bar, 'apply', i18n.t('btn.apply_hint'), -220, -55, 400, 78, {
+      fill: BOARD_THEME.buttonHomeBg,
+      stroke: BOARD_THEME.buttonHomeStroke,
+      text: BOARD_THEME.accent,
+    }, () => this.handlers?.onApplyHint());
+
+    // Ticket pill on apply button
+    const pill = new Node('TicketPill');
+    pill.layer = this.applyBtn.layer;
+    pill.addComponent(UITransform).setContentSize(120, 32);
+    pill.setPosition(120, 18, 0);
+    const pg = pill.addComponent(Graphics);
+    pg.fillColor = hex(BOARD_THEME.badge);
+    pg.roundRect(-60, -16, 120, 32, 12);
+    pg.fill();
+    const pl = new Node('T');
+    pl.layer = pill.layer;
+    pl.addComponent(UITransform).setContentSize(120, 32);
+    this.ticketLabel = pl.addComponent(Label);
+    this.ticketLabel.fontSize = 18;
+    this.ticketLabel.isBold = true;
+    this.ticketLabel.color = hex(BOARD_THEME.badgeText);
+    this.ticketLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
+    this.ticketLabel.verticalAlign = Label.VerticalAlign.CENTER;
+    this.ticketLabel.string = i18n.t('hud.tickets', { n: 0 });
+    pill.addChild(pl);
+    this.applyBtn.addChild(pill);
     this.applyBtn.active = false;
+
+    this.makeFilledButton(bar, 'next', i18n.t('btn.next'), 220, -55, 400, 78, {
+      fill: BOARD_THEME.buttonPrimary,
+      stroke: BOARD_THEME.buttonPrimary,
+      text: '#FFFFFF',
+    }, () => this.handlers?.onNext());
   }
 
   setHandlers(handlers: ActionBarHandlers): void {
@@ -59,26 +103,50 @@ export class ActionBar extends Component {
     if (this.applyBtn) this.applyBtn.active = visible;
   }
 
-  private makeButton(parent: Node, name: string, text: string, x: number, cb: () => void): Node {
+  setTicketCount(n: number): void {
+    this.ticket = n;
+    if (this.ticketLabel) {
+      this.ticketLabel.string = i18n.t('hud.tickets', { n });
+    }
+  }
+
+  private makeFilledButton(
+    parent: Node,
+    name: string,
+    text: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    colors: { fill: string; stroke: string; text: string },
+    cb: () => void,
+  ): Node {
     const n = new Node(name);
     n.layer = parent.layer;
-    n.addComponent(UITransform).setContentSize(140, 72);
-    n.setPosition(x, 0, 0);
+    n.addComponent(UITransform).setContentSize(w, h);
+    n.setPosition(x, y, 0);
+    const g = n.addComponent(Graphics);
+    g.fillColor = hex(colors.fill);
+    g.roundRect(-w / 2, -h / 2, w, h, 18);
+    g.fill();
+    if (colors.stroke !== colors.fill) {
+      g.strokeColor = hex(colors.stroke);
+      g.lineWidth = 3;
+      g.roundRect(-w / 2, -h / 2, w, h, 18);
+      g.stroke();
+    }
     const btn = n.addComponent(Button);
     btn.transition = Button.Transition.SCALE;
     n.on(Button.EventType.CLICK, cb, this);
 
     const labelNode = new Node('Label');
     labelNode.layer = n.layer;
-    labelNode.addComponent(UITransform).setContentSize(140, 72);
+    labelNode.addComponent(UITransform).setContentSize(w, h);
     const label = labelNode.addComponent(Label);
     label.string = text;
-    label.fontSize = 26;
-    label.color = (() => {
-      const c = new Color();
-      c.fromHEX(BOARD_THEME.button);
-      return c;
-    })();
+    label.fontSize = 28;
+    label.isBold = true;
+    label.color = hex(colors.text);
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
     n.addChild(labelNode);

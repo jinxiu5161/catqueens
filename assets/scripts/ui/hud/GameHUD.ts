@@ -21,16 +21,17 @@ function hex(c: string): Color {
 }
 
 /**
- * Figma/reference game HUD:
- * level + difficulty pill, hearts, recessed rules strip (icon | copy), cat progress.
+ * Figma game HUD (from cut-frame screenshot):
+ * brand TL + hearts TR → level + badge → 3 rule cards → 放置进度 bar.
  */
 @ccclass('GameHUD')
 export class GameHUD extends Component {
+  private brandLabel: Label | null = null;
   private levelLabel: Label | null = null;
   private badgeLabel: Label | null = null;
   private heartsLabel: Label | null = null;
+  private progressTitle: Label | null = null;
   private progressLabel: Label | null = null;
-  private ticketLabel: Label | null = null;
   private messageLabel: Label | null = null;
   private chrome: Graphics | null = null;
   private ruleCaptions: Array<Label | null> = [null, null, null];
@@ -42,22 +43,33 @@ export class GameHUD extends Component {
     this.chrome = chromeNode.addComponent(Graphics);
     this.node.addChild(chromeNode);
 
-    // Title cluster: 「第 N 关」 then pill immediately to the right
-    this.levelLabel = this.makeLabel('LevelLabel', -40, 900, 46, true, 360);
+    this.brandLabel = this.makeLabel('Brand', -320, 910, 28, true, 360);
+    if (this.brandLabel) {
+      this.brandLabel.string = i18n.t('app.title');
+      this.brandLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
+    }
+
+    this.heartsLabel = this.makeLabel('Hearts', 380, 910, 30, false, 200);
+    if (this.heartsLabel) {
+      this.heartsLabel.color = hex(BOARD_THEME.heart);
+      this.heartsLabel.horizontalAlign = Label.HorizontalAlign.RIGHT;
+    }
+
+    this.levelLabel = this.makeLabel('Level', -120, 845, 52, true, 420);
     if (this.levelLabel) this.levelLabel.color = hex(BOARD_THEME.levelTitle);
 
-    this.badgeLabel = this.makeLabel('BadgeLabel', 170, 900, 22, true, 110);
+    this.badgeLabel = this.makeLabel('Badge', 160, 845, 22, true, 110);
     if (this.badgeLabel) this.badgeLabel.color = hex(BOARD_THEME.badgeText);
 
-    this.heartsLabel = this.makeLabel('HeartsLabel', 0, 845, 36, false, 280);
-    if (this.heartsLabel) this.heartsLabel.color = hex(BOARD_THEME.danger);
-
-    this.progressLabel = this.makeLabel('ProgressLabel', 210, 548, 28, true, 140);
+    this.progressTitle = this.makeLabel('ProgTitle', -280, 548, 24, true, 200);
+    if (this.progressTitle) {
+      this.progressTitle.string = i18n.t('hud.place_progress');
+      this.progressTitle.horizontalAlign = Label.HorizontalAlign.LEFT;
+    }
+    this.progressLabel = this.makeLabel('ProgCount', 300, 548, 26, true, 140);
     if (this.progressLabel) this.progressLabel.color = hex(BOARD_THEME.progressText);
 
-    this.ticketLabel = this.makeLabel('TicketLabel', 0, -820, 22, false, 500);
-    if (this.ticketLabel) this.ticketLabel.color = hex(BOARD_THEME.textMuted);
-    this.messageLabel = this.makeLabel('MessageLabel', 0, -870, 26, false, 900);
+    this.messageLabel = this.makeLabel('Message', 0, -880, 24, false, 900);
   }
 
   render(snap: SessionSnapshot, message = ''): void {
@@ -72,10 +84,7 @@ export class GameHUD extends Component {
       this.heartsLabel.string = this.formatHearts(snap.hearts, snap.heartsMax);
     }
     if (this.progressLabel) {
-      this.progressLabel.string = `${snap.validation.validCatCount}/${snap.level.size}`;
-    }
-    if (this.ticketLabel) {
-      this.ticketLabel.string = i18n.t('hud.tickets', { n: snap.tickets });
+      this.progressLabel.string = `${snap.validation.validCatCount} / ${snap.level.size}`;
     }
     if (this.messageLabel) {
       this.messageLabel.string = message;
@@ -88,56 +97,53 @@ export class GameHUD extends Component {
     const g = this.chrome;
     g.clear();
 
+    // Brand cat mark
+    drawCatIcon(g, -470, 910, 56);
+
+    // White card behind mid content
+    g.fillColor = hex(BOARD_THEME.card);
+    g.roundRect(-500, 500, 1000, 430, 28);
+    g.fill();
+    g.strokeColor = hex(BOARD_THEME.panelStroke);
+    g.lineWidth = 2;
+    g.roundRect(-500, 500, 1000, 430, 28);
+    g.stroke();
+
     if (snap.level.difficultyLabel) {
       g.fillColor = hex(BOARD_THEME.badge);
-      g.roundRect(115, 882, 110, 34, 11);
+      g.roundRect(105, 828, 110, 34, 14);
       g.fill();
     }
 
-    // Recessed rules panel (inner-shadow feel: outer + inset)
-    const panelW = 960;
-    const panelH = 150;
-    const panelX = -panelW / 2;
-    const panelY = 655;
-    g.fillColor = hex(BOARD_THEME.panel);
-    g.roundRect(panelX, panelY, panelW, panelH, 22);
-    g.fill();
-    g.fillColor = hex(BOARD_THEME.panelInset);
-    g.roundRect(panelX + 6, panelY + 6, panelW - 12, panelH - 12, 18);
-    g.fill();
-
-    // Three slots: mini board left, caption right of icon
-    const slots = [
-      { iconX: -330, textX: -230 },
-      { iconX: -20, textX: 80 },
-      { iconX: 280, textX: 380 },
-    ];
+    // Rules: three columns, diagram above caption
+    const panelY = 620;
+    const slots = [-300, 0, 300];
     for (let i = 0; i < slots.length; i++) {
-      const slot = slots[i]!;
-      this.drawRuleMini(g, slot.iconX, panelY + panelH / 2 + 4, i);
-      this.ensureRuleCaption(i, slot.textX, panelY + panelH / 2);
+      const x = slots[i]!;
+      this.drawRuleMini(g, x, panelY + 70, i);
+      this.ensureRuleCaption(i, x, panelY + 8);
     }
 
-    // Progress: cat + thick pill + count
-    const barY = 545;
-    const barX = -200;
-    const barW = 360;
-    const barH = 22;
-    drawCatIcon(g, barX - 56, barY + 6, 78);
+    // Progress row
+    const barY = 535;
+    const barX = -120;
+    const barW = 380;
+    const barH = 18;
+    drawCatIcon(g, -340, barY + 6, 58);
     g.fillColor = hex(BOARD_THEME.progressTrack);
-    g.roundRect(barX, barY, barW, barH, 11);
+    g.roundRect(barX, barY, barW, barH, 9);
     g.fill();
     const ratio = snap.level.size > 0 ? snap.validation.validCatCount / snap.level.size : 0;
     const fillW = Math.max(0, Math.min(1, ratio)) * barW;
     if (fillW > 2) {
       g.fillColor = hex(BOARD_THEME.progressFill);
-      g.roundRect(barX, barY, fillW, barH, 11);
+      g.roundRect(barX, barY, fillW, barH, 9);
       g.fill();
     }
   }
 
   private drawRuleMini(g: Graphics, cx: number, cy: number, kind: number): void {
-    const cell = 14;
+    const cell = 15;
     const gap = 2;
     const originX = cx - (cell * 3 + gap * 2) / 2;
     const originY = cy - (cell * 3 + gap * 2) / 2;
@@ -145,20 +151,16 @@ export class GameHUD extends Component {
       for (let c = 0; c < 3; c++) {
         const x = originX + c * (cell + gap);
         const y = originY + (2 - r) * (cell + gap);
-        let fill = '#F5D76E';
-        if (kind === 0) {
-          const onRegion = r === 1 || c === 1;
-          fill = onRegion ? '#9DD16A' : '#F5D76E';
-        } else if (kind === 1) {
-          fill = r === 1 || c === 1 ? '#E8923A' : '#F5D76E';
-        }
+        let fill = '#EFDE8D';
+        if (kind === 0) fill = r === 1 || c === 1 ? '#E5A596' : '#EFDE8D';
+        else if (kind === 1) fill = r === 1 || c === 1 ? '#99BBE2' : '#EFDE8D';
         g.fillColor = hex(fill);
-        g.roundRect(x, y, cell, cell, 3.5);
+        g.roundRect(x, y, cell, cell, 4);
         g.fill();
       }
     }
-    drawCatIcon(g, cx, cy - 1, 30);
-    g.strokeColor = hex(BOARD_THEME.danger);
+    drawCatIcon(g, cx, cy - 1, 32);
+    g.strokeColor = hex('#5D4037');
     g.lineWidth = 1.8;
     const mark = (r: number, c: number): void => {
       const x = originX + c * (cell + gap) + cell / 2;
@@ -182,11 +184,8 @@ export class GameHUD extends Component {
       mark(0, 1);
       mark(2, 1);
     } else {
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 3; c++) {
-          if (r === 1 && c === 1) continue;
-          mark(r, c);
-        }
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        if (!(r === 1 && c === 1)) mark(r, c);
       }
     }
   }
@@ -195,22 +194,17 @@ export class GameHUD extends Component {
     const keys = ['rules.color', 'rules.rowcol', 'rules.touch'] as const;
     let label = this.ruleCaptions[kind];
     if (!label) {
-      label = this.makeLabel(`RuleCap${kind}`, x, y, 20, true, 200);
+      label = this.makeLabel(`RuleCap${kind}`, x, y, 18, true, 220);
       label.color = hex(BOARD_THEME.text);
-      label.horizontalAlign = Label.HorizontalAlign.LEFT;
       this.ruleCaptions[kind] = label;
     }
-    // Two-line captions like the reference
-    const raw = i18n.t(keys[kind]!);
-    label.string = raw.replace(' ', '\n');
-    label.lineHeight = 26;
+    label.string = i18n.t(keys[kind]!).replace(' ', '\n');
+    label.lineHeight = 24;
     label.node.setPosition(x, y, 0);
   }
 
   private formatHearts(hearts: number, max: number): string {
-    const filled = '♥'.repeat(Math.max(0, hearts));
-    const empty = '♡'.repeat(Math.max(0, max - hearts));
-    return filled + empty;
+    return '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, max - hearts));
   }
 
   private makeLabel(

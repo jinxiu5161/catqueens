@@ -184,6 +184,8 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
+    const gap = Math.max(4, cell * 0.09);
+    const radius = Math.max(6, cell * 0.22);
 
     for (let i = 0; i < size * size; i++) {
       const state = board[i];
@@ -192,8 +194,18 @@ export class BoardView extends Component {
       const c = colOf(i, size);
       const cx = origin + c * cell + cell / 2;
       const cy = origin + (size - 1 - r) * cell + cell / 2;
-      if (state === 'CAT') drawCatIcon(g, cx, cy, cell);
-      else drawExcludeIcon(g, cx, cy, cell);
+      if (state === 'CAT') {
+        // Figma: placed cat sits in a green-rimmed candy tile
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        g.strokeColor = hexColor(BOARD_THEME.catBorder);
+        g.lineWidth = Math.max(3, cell * 0.07);
+        g.roundRect(x + 1, y + 1, cell - gap - 2, cell - gap - 2, Math.max(4, radius - 1));
+        g.stroke();
+        drawCatIcon(g, cx, cy, cell);
+      } else {
+        drawExcludeIcon(g, cx, cy, cell);
+      }
     }
   }
 
