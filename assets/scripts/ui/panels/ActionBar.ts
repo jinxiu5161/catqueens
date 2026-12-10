@@ -10,6 +10,7 @@ import {
 } from 'cc';
 import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
+import { GAME_UI } from '../GameLayout';
 import { mountUiSlice } from '../UiSpriteMount';
 import type { UiSliceKey } from '../UiSlices';
 
@@ -20,7 +21,6 @@ export interface ActionBarHandlers {
   onHint: () => void;
   onApplyHint: () => void;
   onNext: () => void;
-  /** Kept for undo/redo/clear if needed later; not shown in Figma footer. */
   onUndo?: () => void;
   onRedo?: () => void;
   onClear?: () => void;
@@ -33,7 +33,8 @@ function hex(c: string): Color {
 }
 
 /**
- * Figma footer: 2×2 — 返回主页 | 提示 / 应用提示(+券) | 下一关
+ * Figma footer 21:58 — top row (icon+label) shorter stack; bottom row CTA.
+ * Heights follow design: top ~72, bottom ~64 in 1080 space.
  */
 @ccclass('ActionBar')
 export class ActionBar extends Component {
@@ -45,44 +46,62 @@ export class ActionBar extends Component {
   onLoad(): void {
     const bar = new Node('BarRoot');
     bar.layer = this.node.layer;
-    bar.addComponent(UITransform).setContentSize(1000, 220);
-    bar.setPosition(0, -760, 0);
+    bar.addComponent(UITransform).setContentSize(GAME_UI.contentW, 200);
+    bar.setPosition(0, GAME_UI.footerY, 0);
     this.node.addChild(bar);
 
-    this.makeFilledButton(bar, 'home', i18n.t('btn.home'), -220, 55, 400, 78, {
+    const w = GAME_UI.btnW;
+    const gap = GAME_UI.btnGapX;
+    const leftX = -w / 2 - gap / 2;
+    const rightX = w / 2 + gap / 2;
+    const topY = (GAME_UI.bottomBtnH + GAME_UI.btnGapY) / 2;
+    const botY = -topY;
+
+    this.makeFilledButton(bar, 'home', i18n.t('btn.home'), leftX, topY, w, GAME_UI.topBtnH, {
       fill: BOARD_THEME.buttonHomeBg,
       stroke: BOARD_THEME.buttonHomeStroke,
       text: BOARD_THEME.button,
       icon: 'iconHome',
+      stacked: true,
     }, () => this.handlers?.onHome());
 
-    this.makeFilledButton(bar, 'hint', i18n.t('btn.hint'), 220, 55, 400, 78, {
+    this.makeFilledButton(bar, 'hint', i18n.t('btn.hint'), rightX, topY, w, GAME_UI.topBtnH, {
       fill: BOARD_THEME.buttonHintBg,
       stroke: BOARD_THEME.buttonHintStroke,
       text: BOARD_THEME.accent,
       icon: 'iconHint',
+      stacked: true,
     }, () => this.handlers?.onHint());
 
-    this.applyBtn = this.makeFilledButton(bar, 'apply', i18n.t('btn.apply_hint'), -220, -55, 400, 78, {
-      fill: BOARD_THEME.buttonHomeBg,
-      stroke: BOARD_THEME.buttonHomeStroke,
-      text: BOARD_THEME.accent,
-    }, () => this.handlers?.onApplyHint());
+    this.applyBtn = this.makeFilledButton(
+      bar,
+      'apply',
+      i18n.t('btn.apply_hint'),
+      leftX,
+      botY,
+      w,
+      GAME_UI.bottomBtnH,
+      {
+        fill: BOARD_THEME.buttonHomeBg,
+        stroke: BOARD_THEME.buttonHomeStroke,
+        text: BOARD_THEME.accent,
+      },
+      () => this.handlers?.onApplyHint(),
+    );
 
-    // Ticket pill on apply button
     const pill = new Node('TicketPill');
     pill.layer = this.applyBtn.layer;
-    pill.addComponent(UITransform).setContentSize(120, 32);
-    pill.setPosition(120, 18, 0);
+    pill.addComponent(UITransform).setContentSize(110, 28);
+    pill.setPosition(w * 0.28, 0, 0);
     const pg = pill.addComponent(Graphics);
     pg.fillColor = hex(BOARD_THEME.badge);
-    pg.roundRect(-60, -16, 120, 32, 12);
+    pg.roundRect(-55, -14, 110, 28, 10);
     pg.fill();
     const pl = new Node('T');
     pl.layer = pill.layer;
-    pl.addComponent(UITransform).setContentSize(120, 32);
+    pl.addComponent(UITransform).setContentSize(110, 28);
     this.ticketLabel = pl.addComponent(Label);
-    this.ticketLabel.fontSize = 18;
+    this.ticketLabel.fontSize = 16;
     this.ticketLabel.isBold = true;
     this.ticketLabel.color = hex(BOARD_THEME.badgeText);
     this.ticketLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
@@ -92,7 +111,7 @@ export class ActionBar extends Component {
     this.applyBtn.addChild(pill);
     this.applyBtn.active = false;
 
-    this.makeFilledButton(bar, 'next', i18n.t('btn.next'), 220, -55, 400, 78, {
+    this.makeFilledButton(bar, 'next', i18n.t('btn.next'), rightX, botY, w, GAME_UI.bottomBtnH, {
       fill: BOARD_THEME.buttonPrimary,
       stroke: BOARD_THEME.buttonPrimary,
       text: '#FFFFFF',
@@ -130,6 +149,7 @@ export class ActionBar extends Component {
       text: string;
       icon?: UiSliceKey;
       iconAfter?: boolean;
+      stacked?: boolean;
     },
     cb: () => void,
   ): Node {
@@ -139,26 +159,29 @@ export class ActionBar extends Component {
     n.setPosition(x, y, 0);
     const g = n.addComponent(Graphics);
     g.fillColor = hex(colors.fill);
-    g.roundRect(-w / 2, -h / 2, w, h, 18);
+    g.roundRect(-w / 2, -h / 2, w, h, 14);
     g.fill();
-    if (colors.stroke !== colors.fill) {
-      g.strokeColor = hex(colors.stroke);
-      g.lineWidth = 3;
-      g.roundRect(-w / 2, -h / 2, w, h, 18);
-      g.stroke();
-    }
+    g.strokeColor = hex(colors.stroke);
+    g.lineWidth = 2.5;
+    g.roundRect(-w / 2, -h / 2, w, h, 14);
+    g.stroke();
+
     const btn = n.addComponent(Button);
     btn.transition = Button.Transition.SCALE;
     n.on(Button.EventType.CLICK, cb, this);
 
-    const hasIcon = !!colors.icon;
+    const stacked = !!colors.stacked;
     const labelNode = new Node('Label');
     labelNode.layer = n.layer;
-    labelNode.addComponent(UITransform).setContentSize(w - (hasIcon ? 40 : 0), h);
-    labelNode.setPosition(hasIcon ? (colors.iconAfter ? -12 : 16) : 0, hasIcon && !colors.iconAfter ? -8 : 0, 0);
+    labelNode.addComponent(UITransform).setContentSize(w - 24, stacked ? 28 : h);
+    labelNode.setPosition(
+      colors.iconAfter ? -10 : 0,
+      stacked ? -14 : 0,
+      0,
+    );
     const label = labelNode.addComponent(Label);
     label.string = text;
-    label.fontSize = hasIcon && !colors.iconAfter ? 24 : 28;
+    label.fontSize = stacked ? 22 : 26;
     label.isBold = true;
     label.color = hex(colors.text);
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
@@ -166,9 +189,9 @@ export class ActionBar extends Component {
     n.addChild(labelNode);
 
     if (colors.icon) {
-      const ix = colors.iconAfter ? 70 : 0;
-      const iy = colors.iconAfter ? 0 : 14;
-      mountUiSlice(n, colors.icon, ix, iy, 28);
+      const ix = colors.iconAfter ? 78 : 0;
+      const iy = stacked ? 12 : 0;
+      mountUiSlice(n, colors.icon, ix, iy, stacked ? 26 : 24);
     }
 
     parent.addChild(n);

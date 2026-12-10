@@ -14,6 +14,7 @@ import { BOARD_THEME, REGION_COLORS } from './BoardTheme';
 import { hitTestBoard } from './BoardHitTest';
 import { drawCatIcon, drawExcludeIcon } from './CellIcons';
 import { presentConflicts } from './ConflictPresenter';
+import { mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass, property } = _decorator;
 
@@ -38,6 +39,8 @@ export class BoardView extends Component {
   private graphics: Graphics | null = null;
   private pieces: Graphics | null = null;
   private overlay: Graphics | null = null;
+  private catLayer: Node | null = null;
+  private catSprites = new Map<number, Node>();
   private snap: SessionSnapshot | null = null;
   private highlightIndex = -1;
   private pendingTapIndex = -1;
@@ -63,6 +66,12 @@ export class BoardView extends Component {
     pNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
     this.pieces = pNode.addComponent(Graphics);
     this.node.addChild(pNode);
+
+    const cNode = new Node('CatSprites');
+    cNode.layer = this.node.layer;
+    cNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
+    this.catLayer = cNode;
+    this.node.addChild(cNode);
 
     const oNode = new Node('BoardOverlay');
     oNode.layer = this.node.layer;
@@ -159,7 +168,12 @@ export class BoardView extends Component {
     g.fillColor = hexColor(BOARD_THEME.boardFrame);
     g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
     g.fill();
+    g.strokeColor = hexColor(BOARD_THEME.panelStroke);
+    g.lineWidth = 3;
+    g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
+    g.stroke();
 
+    const { board } = this.snap;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
@@ -168,14 +182,19 @@ export class BoardView extends Component {
         const y = origin + (size - 1 - r) * cell + gap / 2;
         const w = cell - gap;
         const h = cell - gap;
-        g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
+        // Placed cat: soft green fill, no stroke (stroke is for hints only).
+        const fill =
+          board[idx] === 'CAT'
+            ? BOARD_THEME.catCellFill
+            : REGION_COLORS[region % REGION_COLORS.length]!;
+        g.fillColor = hexColor(fill);
         g.roundRect(x, y, w, h, radius);
         g.fill();
       }
     }
   }
 
-  /** Cat icon + exclude icon (same visual weight). */
+  /** Cat sprites + exclude marks. Placed-cat cells have no border. */
   private redrawPieces(): void {
     if (!this.pieces || !this.snap) return;
     const g = this.pieces;
@@ -184,8 +203,8 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
-    const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(6, cell * 0.22);
+    const catSize = Math.max(28, cell * 0.78);
+    const live = new Set<number>();
 
     for (let i = 0; i < size * size; i++) {
       const state = board[i];
@@ -195,17 +214,43 @@ export class BoardView extends Component {
       const cx = origin + c * cell + cell / 2;
       const cy = origin + (size - 1 - r) * cell + cell / 2;
       if (state === 'CAT') {
-        // Figma: placed cat sits in a green-rimmed candy tile
-        const x = origin + c * cell + gap / 2;
-        const y = origin + (size - 1 - r) * cell + gap / 2;
-        g.strokeColor = hexColor(BOARD_THEME.catBorder);
-        g.lineWidth = Math.max(3, cell * 0.07);
-        g.roundRect(x + 1, y + 1, cell - gap - 2, cell - gap - 2, Math.max(4, radius - 1));
-        g.stroke();
-        drawCatIcon(g, cx, cy, cell);
+        live.add(i);
+        this.ensureCatSprite(i, cx, cy, catSize);
       } else {
         drawExcludeIcon(g, cx, cy, cell);
       }
+    }
+
+    for (const [idx, node] of this.catSprites) {
+      if (!live.has(idx)) {
+        node.destroy();
+        this.catSprites.delete(idx);
+      }
+    }
+
+    // Graphics fallback only when the slice failed to load (node deactivated).
+    for (const idx of live) {
+      const spr = this.catSprites.get(idx);
+      if (spr?.active) continue;
+      const r = rowOf(idx, size);
+      const c = colOf(idx, size);
+      const cx = origin + c * cell + cell / 2;
+      const cy = origin + (size - 1 - r) * cell + cell / 2;
+      drawCatIcon(g, cx, cy, cell);
+    }
+  }
+
+  private ensureCatSprite(index: number, x: number, y: number, size: number): void {
+    if (!this.catLayer) return;
+    let n = this.catSprites.get(index);
+    if (!n || !n.isValid) {
+      n = mountUiSlice(this.catLayer, 'pieceCat', x, y, size, `cat-${index}`);
+      this.catSprites.set(index, n);
+    } else {
+      n.setPosition(x, y, 0);
+      const ui = n.getComponent(UITransform);
+      if (ui) ui.setContentSize(size, size);
+      n.active = true;
     }
   }
 
@@ -303,9 +348,10 @@ export class BoardView extends Component {
       const c = colOf(idx, size);
       const x = origin + c * cell + gap / 2;
       const y = origin + (size - 1 - r) * cell + gap / 2;
+      // Hint cells get the brown stroke; placed cats do not.
       g.strokeColor = hexColor(BOARD_THEME.hint);
-      g.lineWidth = 3.5;
-      g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
+      g.lineWidth = Math.max(3.5, cell * 0.08);
+      g.roundRect(x + 2, y + 2, cell - gap - 4, cell - gap - 4, Math.max(3, radius - 1));
       g.stroke();
     }
 

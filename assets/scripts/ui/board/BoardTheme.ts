@@ -1,18 +1,19 @@
 /**
- * Soft JP/KR candy palette — Figma frame 21:53 (猫咪皇后 · UI 优化).
+ * Soft JP/KR candy palette — Figma frame 21:53.
+ * Region fills deliberately avoid the orange cat hue (#F0A04A).
  */
 export const REGION_COLORS: ReadonlyArray<string> = [
-  '#ED9A90', // coral
-  '#F5D97D', // gold
-  '#F0B57A', // soft orange
-  '#F2B8C8', // pink
-  '#8CBCE2', // sky blue
+  '#F5D97D', // gold yellow
   '#B6A2DC', // lilac
-  '#AED38C', // leaf green
-  '#E8C0B8', // dusty rose
-  '#C9B6E8', // lavender
-  '#99BBE2', // mid blue
-  '#EFDE8D', // pale yellow
+  '#8CBCE2', // sky blue
+  '#F2B8C8', // cool pink
+  '#9BB8E8', // periwinkle
+  '#D4C0E8', // lavender
+  '#E8C4D0', // dusty rose
+  '#A8D4E8', // pale aqua-blue
+  '#C5B3E0', // soft violet
+  '#F0D48A', // sand yellow
+  '#B8C8E8', // mist blue
 ];
 
 export const BOARD_THEME = {
@@ -25,19 +26,21 @@ export const BOARD_THEME = {
   cat: '#F0A04A',
   catFace: '#FFF6EC',
   catEar: '#E8896A',
-  catBorder: '#5F8C43',
+  /** Placed-cat fill (no stroke). */
   catCellFill: '#AED38C',
+  catBorder: '#5F8C43',
   crown: '#E8B84A',
   conflict: '#E4572E',
+  /** Hint / selection stroke (brown). */
   hint: '#966128',
-  highlight: 'rgba(150, 97, 40, 0.22)',
+  highlight: 'rgba(150, 97, 40, 0.18)',
   text: '#392822',
   textMuted: '#76584A',
   brandText: '#76584A',
   levelTitle: '#392822',
   accent: '#A83D2F',
   danger: '#A83D2F',
-  heart: '#C62828',
+  heart: '#E53935',
   heartPill: '#F8E2D8',
   badge: '#F8E2D8',
   badgeText: '#A83D2F',

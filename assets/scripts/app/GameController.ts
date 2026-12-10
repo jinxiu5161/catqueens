@@ -6,6 +6,7 @@ import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
 import { BoardView } from '../ui/board/BoardView';
 import { BOARD_THEME } from '../ui/board/BoardTheme';
+import { GAME_UI } from '../ui/GameLayout';
 import { GameHUD } from '../ui/hud/GameHUD';
 import { ActionBar } from '../ui/panels/ActionBar';
 import { FailRevivePanel } from '../ui/panels/FailRevivePanel';
@@ -403,9 +404,11 @@ export class GameController extends Component {
 
     const boardNode = new Node('Board');
     boardNode.layer = root.layer;
-    boardNode.setPosition(0, -80, 0);
+    // Board width matches content column so left/right margins equal brand edges.
+    const side = Math.min(GAME_UI.contentW, visible.width * 0.9, visible.height * 0.4);
+    const boardY = GAME_UI.progressY - 36 - side / 2 - 8;
+    boardNode.setPosition(0, boardY, 0);
     this.boardView = boardNode.addComponent(BoardView);
-    const side = Math.min(visible.width * 0.88, visible.height * 0.42, 900);
     this.boardView.boardSizePx = side;
     root.addChild(boardNode);
 

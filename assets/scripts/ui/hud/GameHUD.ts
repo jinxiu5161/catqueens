@@ -10,7 +10,7 @@ import {
 import type { SessionSnapshot } from '../../app/GameSession';
 import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
-import { drawCatIcon } from '../board/CellIcons';
+import { GAME_UI } from '../GameLayout';
 import { mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass } = _decorator;
@@ -23,58 +23,67 @@ function hex(c: string): Color {
 
 /**
  * Figma game HUD (frame 21:53): brand + hearts → level + badge → rules → 放置进度.
- * Prefers PNG slices under resources/ui; Graphics remains as soft fallback.
  */
 @ccclass('GameHUD')
 export class GameHUD extends Component {
   private brandLabel: Label | null = null;
   private levelLabel: Label | null = null;
   private badgeLabel: Label | null = null;
-  private heartsLabel: Label | null = null;
+  private heartsFallback: Label | null = null;
   private progressTitle: Label | null = null;
   private progressLabel: Label | null = null;
   private messageLabel: Label | null = null;
   private chrome: Graphics | null = null;
   private ruleCaptions: Array<Label | null> = [null, null, null];
   private heartIcons: Node[] = [];
-  private slicesMounted = false;
+  private badgeBgX = 0;
 
   onLoad(): void {
     const chromeNode = new Node('HudChrome');
     chromeNode.layer = this.node.layer;
-    chromeNode.addComponent(UITransform).setContentSize(1080, 1920);
+    chromeNode.addComponent(UITransform).setContentSize(GAME_UI.designW, GAME_UI.designH);
     this.chrome = chromeNode.addComponent(Graphics);
     this.node.addChild(chromeNode);
 
-    this.brandLabel = this.makeLabel('Brand', -300, 910, 28, true, 360);
+    const L = GAME_UI.left;
+    const brandTextX = L + GAME_UI.brandIcon + GAME_UI.brandGap;
+    this.brandLabel = this.makeLabel(
+      'Brand',
+      brandTextX,
+      GAME_UI.brandY,
+      GAME_UI.brandFont,
+      true,
+      320,
+      true,
+    );
     if (this.brandLabel) {
       this.brandLabel.string = i18n.t('app.title');
       this.brandLabel.color = hex(BOARD_THEME.brandText);
-      this.brandLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
     }
 
-    this.heartsLabel = this.makeLabel('Hearts', 380, 910, 22, false, 200);
-    if (this.heartsLabel) {
-      this.heartsLabel.color = hex(BOARD_THEME.badgeText);
-      this.heartsLabel.horizontalAlign = Label.HorizontalAlign.RIGHT;
+    this.heartsFallback = this.makeLabel('HeartsFb', GAME_UI.right - 80, GAME_UI.brandY, 22, false, 160, false);
+    if (this.heartsFallback) {
+      this.heartsFallback.color = hex(BOARD_THEME.badgeText);
+      this.heartsFallback.horizontalAlign = Label.HorizontalAlign.RIGHT;
     }
 
-    this.levelLabel = this.makeLabel('Level', -120, 845, 52, true, 420);
+    this.levelLabel = this.makeLabel('Level', L, GAME_UI.levelY, GAME_UI.levelFont, true, 480, true);
     if (this.levelLabel) this.levelLabel.color = hex(BOARD_THEME.levelTitle);
 
-    this.badgeLabel = this.makeLabel('Badge', 160, 845, 22, true, 110);
+    this.badgeLabel = this.makeLabel('Badge', L + 200, GAME_UI.levelY, 22, true, GAME_UI.badgeW, false);
     if (this.badgeLabel) this.badgeLabel.color = hex(BOARD_THEME.badgeText);
 
-    this.progressTitle = this.makeLabel('ProgTitle', -220, 548, 24, true, 200);
+    const progY = GAME_UI.progressY;
+    const progTextX = L + GAME_UI.progressIcon + 14;
+    this.progressTitle = this.makeLabel('ProgTitle', progTextX, progY, 24, true, 160, true);
     if (this.progressTitle) {
       this.progressTitle.string = i18n.t('hud.place_progress');
       this.progressTitle.color = hex(BOARD_THEME.brandText);
-      this.progressTitle.horizontalAlign = Label.HorizontalAlign.LEFT;
     }
-    this.progressLabel = this.makeLabel('ProgCount', 300, 548, 26, true, 140);
+    this.progressLabel = this.makeLabel('ProgCount', GAME_UI.right - 70, progY, 26, true, 120, false);
     if (this.progressLabel) this.progressLabel.color = hex(BOARD_THEME.progressText);
 
-    this.messageLabel = this.makeLabel('Message', 0, -880, 24, false, 900);
+    this.messageLabel = this.makeLabel('Message', 0, -900, 24, false, 900, false);
 
     this.mountStaticSlices();
   }
@@ -82,16 +91,24 @@ export class GameHUD extends Component {
   render(snap: SessionSnapshot, message = ''): void {
     if (this.levelLabel) {
       this.levelLabel.string = i18n.t('hud.level', { id: snap.level.id });
+      // Place badge just after level text (approx by char count).
+      const approx = Math.min(480, 28 + this.levelLabel.string.length * 30);
+      this.badgeBgX = GAME_UI.left + approx + GAME_UI.badgeGap;
+      if (this.badgeLabel) {
+        this.badgeLabel.node.setPosition(this.badgeBgX + GAME_UI.badgeW / 2, GAME_UI.levelY, 0);
+      }
     }
     if (this.badgeLabel) {
       this.badgeLabel.string = snap.level.difficultyLabel ?? '';
       this.badgeLabel.node.active = !!snap.level.difficultyLabel;
     }
-    if (this.heartsLabel) {
-      // Heart PNGs handle icons; keep empty (or count fallback if slices missing).
-      this.heartsLabel.string = this.slicesMounted ? '' : this.formatHearts(snap.hearts, snap.heartsMax);
-    }
     this.syncHearts(snap.hearts, snap.heartsMax);
+    if (this.heartsFallback) {
+      const anyHeart = this.heartIcons.some((n) => n.active);
+      this.heartsFallback.string = anyHeart
+        ? ''
+        : '♥'.repeat(Math.max(0, snap.hearts)) + '♡'.repeat(Math.max(0, snap.heartsMax - snap.hearts));
+    }
     if (this.progressLabel) {
       this.progressLabel.string = `${snap.validation.validCatCount} / ${snap.level.size}`;
     }
@@ -102,33 +119,57 @@ export class GameHUD extends Component {
   }
 
   private mountStaticSlices(): void {
-    // Brand + progress cats
-    mountUiSlice(this.node, 'brandCat', -470, 910, 48);
-    mountUiSlice(this.node, 'progressCat', -400, 548, 44);
+    const L = GAME_UI.left;
+    mountUiSlice(
+      this.node,
+      'brandCat',
+      L + GAME_UI.brandIcon / 2,
+      GAME_UI.brandY,
+      GAME_UI.brandIcon,
+    );
+    mountUiSlice(
+      this.node,
+      'progressCat',
+      L + GAME_UI.progressIcon / 2,
+      GAME_UI.progressY,
+      GAME_UI.progressIcon,
+    );
 
-    // Three rule diagrams
-    const slots = [-300, 0, 300];
+    const rulesCy = GAME_UI.rulesY;
+    const colW = (GAME_UI.contentW - GAME_UI.rulesPad * 2 - 16) / 3;
+    const firstCx = L + GAME_UI.rulesPad + colW / 2;
     const keys = ['ruleColor', 'ruleRowCol', 'ruleTouch'] as const;
-    for (let i = 0; i < slots.length; i++) {
-      mountUiSlice(this.node, keys[i]!, slots[i]!, 690, 96, `rule-${keys[i]}`);
-      this.ensureRuleCaption(i, slots[i]!, 610);
+    for (let i = 0; i < 3; i++) {
+      const cx = firstCx + i * (colW + 8);
+      mountUiSlice(this.node, keys[i]!, cx, rulesCy + 28, 88, `rule-${keys[i]}`);
+      this.ensureRuleCaption(i, cx, rulesCy - 72);
     }
 
-    // Heart icons (up to 3 slots)
     for (let i = 0; i < 3; i++) {
-      const h = mountUiSlice(this.node, 'heart', 420 - i * 36, 910, 28, `heart-${i}`);
+      const h = mountUiSlice(this.node, 'heart', 0, GAME_UI.brandY, GAME_UI.heartSize, `heart-${i}`);
       h.active = false;
       this.heartIcons.push(h);
     }
-    this.slicesMounted = true;
   }
 
   private syncHearts(hearts: number, max: number): void {
-    const n = Math.max(0, Math.min(this.heartIcons.length, max));
+    const show = Math.max(0, Math.min(this.heartIcons.length, hearts, max));
+    const pillRight = GAME_UI.right;
+    const pillW =
+      GAME_UI.heartsPillW -
+      40 +
+      show * GAME_UI.heartSize +
+      Math.max(0, show - 1) * GAME_UI.heartGap;
+    const pillLeft = pillRight - Math.max(GAME_UI.heartsPillW, pillW);
+    const startX = pillLeft + 18 + GAME_UI.heartSize / 2;
     for (let i = 0; i < this.heartIcons.length; i++) {
       const node = this.heartIcons[i]!;
-      node.active = i < n && i < hearts;
-      node.setPosition(420 - i * 36, 910, 0);
+      if (i < show) {
+        node.active = true;
+        node.setPosition(startX + i * (GAME_UI.heartSize + GAME_UI.heartGap), GAME_UI.brandY, 0);
+      } else {
+        node.active = false;
+      }
     }
   }
 
@@ -136,52 +177,64 @@ export class GameHUD extends Component {
     if (!this.chrome) return;
     const g = this.chrome;
     g.clear();
+    const L = GAME_UI.left;
+    const W = GAME_UI.contentW;
 
-    // Soft fallback brand cat if slice inactive
-    drawCatIcon(g, -470, 910, 56);
-
-    // Heart pill
+    // Hearts pill (tight to icon count)
+    const hearts = Math.max(0, snap.hearts);
+    const pillW = Math.max(
+      GAME_UI.heartsPillW,
+      36 + hearts * GAME_UI.heartSize + Math.max(0, hearts - 1) * GAME_UI.heartGap,
+    );
+    const pillH = GAME_UI.heartsPillH;
+    const pillX = GAME_UI.right - pillW;
+    const pillY = GAME_UI.brandY - pillH / 2;
     g.fillColor = hex(BOARD_THEME.heartPill);
-    g.roundRect(300, 888, 180, 44, 22);
+    g.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
     g.fill();
 
-    // Rules card
+    // Difficulty badge behind label
+    if (snap.level.difficultyLabel) {
+      const bx = this.badgeBgX || L + 280;
+      g.fillColor = hex(BOARD_THEME.badge);
+      g.roundRect(bx, GAME_UI.levelY - GAME_UI.badgeH / 2, GAME_UI.badgeW, GAME_UI.badgeH, 14);
+      g.fill();
+    }
+
+    // Rules outer card + stroke
+    const rulesX = L;
+    const rulesY = GAME_UI.rulesY - GAME_UI.rulesH / 2;
     g.fillColor = hex(BOARD_THEME.card);
-    g.roundRect(-500, 560, 1000, 240, 28);
+    g.roundRect(rulesX, rulesY, W, GAME_UI.rulesH, 22);
     g.fill();
     g.strokeColor = hex(BOARD_THEME.panelStroke);
-    g.lineWidth = 2;
-    g.roundRect(-500, 560, 1000, 240, 28);
+    g.lineWidth = 3;
+    g.roundRect(rulesX, rulesY, W, GAME_UI.rulesH, 22);
     g.stroke();
 
-    // Rule column insets
-    const slots = [-300, 0, 300];
-    for (const x of slots) {
+    // Rule column insets (no stroke — matches Figma)
+    const colW = (W - GAME_UI.rulesPad * 2 - 16) / 3;
+    const insetH = GAME_UI.rulesH - GAME_UI.rulesPad * 2;
+    for (let i = 0; i < 3; i++) {
+      const x = L + GAME_UI.rulesPad + i * (colW + 8);
       g.fillColor = hex(BOARD_THEME.panelInset);
-      g.roundRect(x - 140, 585, 280, 190, 16);
+      g.roundRect(x, rulesY + GAME_UI.rulesPad, colW, insetH, 14);
       g.fill();
     }
 
-    if (snap.level.difficultyLabel) {
-      g.fillColor = hex(BOARD_THEME.badge);
-      g.roundRect(105, 828, 110, 34, 14);
-      g.fill();
-    }
-
-    // Progress track + soft fallback cat
-    const barY = 535;
-    const barX = -120;
-    const barW = 380;
-    const barH = 18;
-    drawCatIcon(g, -400, barY + 8, 50);
+    // Progress track
+    const progY = GAME_UI.progressY;
+    const barX = L + GAME_UI.progressIcon + 14 + 150;
+    const barW = GAME_UI.right - 90 - barX;
+    const barH = GAME_UI.progressBarH;
     g.fillColor = hex(BOARD_THEME.progressTrack);
-    g.roundRect(barX, barY, barW, barH, 9);
+    g.roundRect(barX, progY - barH / 2, barW, barH, barH / 2);
     g.fill();
     const ratio = snap.level.size > 0 ? snap.validation.validCatCount / snap.level.size : 0;
     const fillW = Math.max(0, Math.min(1, ratio)) * barW;
     if (fillW > 2) {
       g.fillColor = hex(BOARD_THEME.progressFill);
-      g.roundRect(barX, barY, fillW, barH, 9);
+      g.roundRect(barX, progY - barH / 2, fillW, barH, barH / 2);
       g.fill();
     }
   }
@@ -190,17 +243,13 @@ export class GameHUD extends Component {
     const keys = ['rules.color', 'rules.rowcol', 'rules.touch'] as const;
     let label = this.ruleCaptions[kind];
     if (!label) {
-      label = this.makeLabel(`RuleCap${kind}`, x, y, 18, true, 220);
+      label = this.makeLabel(`RuleCap${kind}`, x, y, 18, true, 200, false);
       label.color = hex(BOARD_THEME.text);
       this.ruleCaptions[kind] = label;
     }
     label.string = i18n.t(keys[kind]!).replace(' ', '\n');
     label.lineHeight = 24;
     label.node.setPosition(x, y, 0);
-  }
-
-  private formatHearts(hearts: number, max: number): string {
-    return '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, max - hearts));
   }
 
   private makeLabel(
@@ -210,16 +259,23 @@ export class GameHUD extends Component {
     fontSize: number,
     bold: boolean,
     width: number,
+    leftAnchor: boolean,
   ): Label {
     const n = new Node(name);
     n.layer = this.node.layer;
-    n.addComponent(UITransform).setContentSize(width, 64);
-    n.setPosition(x, y, 0);
+    const ui = n.addComponent(UITransform);
+    ui.setContentSize(width, Math.max(40, fontSize + 16));
+    if (leftAnchor) {
+      ui.setAnchorPoint(0, 0.5);
+      n.setPosition(x, y, 0);
+    } else {
+      n.setPosition(x, y, 0);
+    }
     const label = n.addComponent(Label);
     label.fontSize = fontSize;
     label.isBold = bold;
     label.color = hex(BOARD_THEME.text);
-    label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    label.horizontalAlign = leftAnchor ? Label.HorizontalAlign.LEFT : Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
     label.overflow = Label.Overflow.SHRINK;
     this.node.addChild(n);
