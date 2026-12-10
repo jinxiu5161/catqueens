@@ -21,7 +21,8 @@ function hex(c: string): Color {
 }
 
 /**
- * Cream-theme HUD: level + difficulty pill, hearts, rules strip, cat progress.
+ * Figma/reference game HUD:
+ * level + difficulty pill, hearts, recessed rules strip (icon | copy), cat progress.
  */
 @ccclass('GameHUD')
 export class GameHUD extends Component {
@@ -32,6 +33,8 @@ export class GameHUD extends Component {
   private ticketLabel: Label | null = null;
   private messageLabel: Label | null = null;
   private chrome: Graphics | null = null;
+  private ruleCaptions: Array<Label | null> = [null, null, null];
+
   onLoad(): void {
     const chromeNode = new Node('HudChrome');
     chromeNode.layer = this.node.layer;
@@ -39,15 +42,20 @@ export class GameHUD extends Component {
     this.chrome = chromeNode.addComponent(Graphics);
     this.node.addChild(chromeNode);
 
-    this.levelLabel = this.makeLabel('LevelLabel', -80, 880, 44, true, 420);
-    this.badgeLabel = this.makeLabel('BadgeLabel', 140, 880, 22, true, 120);
+    // Title cluster: 「第 N 关」 then pill immediately to the right
+    this.levelLabel = this.makeLabel('LevelLabel', -40, 900, 46, true, 360);
+    if (this.levelLabel) this.levelLabel.color = hex(BOARD_THEME.levelTitle);
+
+    this.badgeLabel = this.makeLabel('BadgeLabel', 170, 900, 22, true, 110);
     if (this.badgeLabel) this.badgeLabel.color = hex(BOARD_THEME.badgeText);
 
-    this.heartsLabel = this.makeLabel('HeartsLabel', 0, 820, 34, false, 400);
+    this.heartsLabel = this.makeLabel('HeartsLabel', 0, 845, 36, false, 280);
     if (this.heartsLabel) this.heartsLabel.color = hex(BOARD_THEME.danger);
 
-    this.progressLabel = this.makeLabel('ProgressLabel', 200, 560, 26, true, 160);
-    this.ticketLabel = this.makeLabel('TicketLabel', 0, -820, 24, false, 500);
+    this.progressLabel = this.makeLabel('ProgressLabel', 210, 548, 28, true, 140);
+    if (this.progressLabel) this.progressLabel.color = hex(BOARD_THEME.progressText);
+
+    this.ticketLabel = this.makeLabel('TicketLabel', 0, -820, 22, false, 500);
     if (this.ticketLabel) this.ticketLabel.color = hex(BOARD_THEME.textMuted);
     this.messageLabel = this.makeLabel('MessageLabel', 0, -870, 26, false, 900);
   }
@@ -80,57 +88,56 @@ export class GameHUD extends Component {
     const g = this.chrome;
     g.clear();
 
-    // Difficulty pill behind badge text
     if (snap.level.difficultyLabel) {
       g.fillColor = hex(BOARD_THEME.badge);
-      g.roundRect(80, 862, 120, 36, 12);
+      g.roundRect(115, 882, 110, 34, 11);
       g.fill();
     }
 
-    // Rules panel
-    const panelW = 920;
-    const panelH = 168;
+    // Recessed rules panel (inner-shadow feel: outer + inset)
+    const panelW = 960;
+    const panelH = 150;
     const panelX = -panelW / 2;
-    const panelY = 620;
+    const panelY = 655;
     g.fillColor = hex(BOARD_THEME.panel);
-    g.roundRect(panelX, panelY, panelW, panelH, 20);
+    g.roundRect(panelX, panelY, panelW, panelH, 22);
     g.fill();
-    g.strokeColor = hex(BOARD_THEME.panelStroke);
-    g.lineWidth = 2;
-    g.roundRect(panelX, panelY, panelW, panelH, 20);
-    g.stroke();
+    g.fillColor = hex(BOARD_THEME.panelInset);
+    g.roundRect(panelX + 6, panelY + 6, panelW - 12, panelH - 12, 18);
+    g.fill();
 
+    // Three slots: mini board left, caption right of icon
     const slots = [
-      { x: -300, title: i18n.t('rules.color') },
-      { x: 0, title: i18n.t('rules.rowcol') },
-      { x: 300, title: i18n.t('rules.touch') },
+      { iconX: -330, textX: -230 },
+      { iconX: -20, textX: 80 },
+      { iconX: 280, textX: 380 },
     ];
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i]!;
-      this.drawRuleMini(g, slot.x, panelY + 98, i);
+      this.drawRuleMini(g, slot.iconX, panelY + panelH / 2 + 4, i);
+      this.ensureRuleCaption(i, slot.textX, panelY + panelH / 2);
     }
 
-    // Progress cat + bar
-    const barY = 548;
-    const barX = -180;
-    const barW = 320;
-    const barH = 18;
-    drawCatIcon(g, barX - 48, barY + 4, 70);
+    // Progress: cat + thick pill + count
+    const barY = 545;
+    const barX = -200;
+    const barW = 360;
+    const barH = 22;
+    drawCatIcon(g, barX - 56, barY + 6, 78);
     g.fillColor = hex(BOARD_THEME.progressTrack);
-    g.roundRect(barX, barY, barW, barH, 9);
+    g.roundRect(barX, barY, barW, barH, 11);
     g.fill();
     const ratio = snap.level.size > 0 ? snap.validation.validCatCount / snap.level.size : 0;
     const fillW = Math.max(0, Math.min(1, ratio)) * barW;
     if (fillW > 2) {
       g.fillColor = hex(BOARD_THEME.progressFill);
-      g.roundRect(barX, barY, fillW, barH, 9);
+      g.roundRect(barX, barY, fillW, barH, 11);
       g.fill();
     }
   }
 
-  /** Tiny 3×3 diagram for each core rule. */
   private drawRuleMini(g: Graphics, cx: number, cy: number, kind: number): void {
-    const cell = 16;
+    const cell = 14;
     const gap = 2;
     const originX = cx - (cell * 3 + gap * 2) / 2;
     const originY = cy - (cell * 3 + gap * 2) / 2;
@@ -138,30 +145,25 @@ export class GameHUD extends Component {
       for (let c = 0; c < 3; c++) {
         const x = originX + c * (cell + gap);
         const y = originY + (2 - r) * (cell + gap);
-        let fill = '#F6D96B';
+        let fill = '#F5D76E';
         if (kind === 0) {
-          // one color region (center 5 cells tinted green)
           const onRegion = r === 1 || c === 1;
-          fill = onRegion ? '#A8D98A' : '#F6D96B';
+          fill = onRegion ? '#9DD16A' : '#F5D76E';
         } else if (kind === 1) {
-          fill = r === 1 || c === 1 ? '#F0A35E' : '#F6D96B';
-        } else {
-          fill = '#F6D96B';
+          fill = r === 1 || c === 1 ? '#E8923A' : '#F5D76E';
         }
         g.fillColor = hex(fill);
-        g.roundRect(x, y, cell, cell, 4);
+        g.roundRect(x, y, cell, cell, 3.5);
         g.fill();
       }
     }
-    // cat at center
-    drawCatIcon(g, cx, cy - 2, 34);
-    // X marks
+    drawCatIcon(g, cx, cy - 1, 30);
     g.strokeColor = hex(BOARD_THEME.danger);
-    g.lineWidth = 2;
+    g.lineWidth = 1.8;
     const mark = (r: number, c: number): void => {
       const x = originX + c * (cell + gap) + cell / 2;
       const y = originY + (2 - r) * (cell + gap) + cell / 2;
-      const s = 4;
+      const s = 3.5;
       g.moveTo(x - s, y - s);
       g.lineTo(x + s, y + s);
       g.stroke();
@@ -187,23 +189,21 @@ export class GameHUD extends Component {
         }
       }
     }
-
-    // caption under diagram — drawn as labels once in onLoad would be better;
-    // keep short text via Graphics-less Labels created lazily.
-    this.ensureRuleCaption(kind, cx, cy - 58);
   }
-
-  private ruleCaptions: Array<Label | null> = [null, null, null];
 
   private ensureRuleCaption(kind: number, x: number, y: number): void {
     const keys = ['rules.color', 'rules.rowcol', 'rules.touch'] as const;
     let label = this.ruleCaptions[kind];
     if (!label) {
-      label = this.makeLabel(`RuleCap${kind}`, x, y, 20, true, 260);
+      label = this.makeLabel(`RuleCap${kind}`, x, y, 20, true, 200);
       label.color = hex(BOARD_THEME.text);
+      label.horizontalAlign = Label.HorizontalAlign.LEFT;
       this.ruleCaptions[kind] = label;
     }
-    label.string = i18n.t(keys[kind]!);
+    // Two-line captions like the reference
+    const raw = i18n.t(keys[kind]!);
+    label.string = raw.replace(' ', '\n');
+    label.lineHeight = 26;
     label.node.setPosition(x, y, 0);
   }
 
@@ -223,7 +223,7 @@ export class GameHUD extends Component {
   ): Label {
     const n = new Node(name);
     n.layer = this.node.layer;
-    n.addComponent(UITransform).setContentSize(width, 56);
+    n.addComponent(UITransform).setContentSize(width, 64);
     n.setPosition(x, y, 0);
     const label = n.addComponent(Label);
     label.fontSize = fontSize;

@@ -152,12 +152,12 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
-    const gap = Math.max(3, cell * 0.07);
-    const radius = Math.max(5, cell * 0.2);
+    // Generous gutters like the Figma candy board
+    const gap = Math.max(4, cell * 0.09);
+    const radius = Math.max(6, cell * 0.22);
 
-    // Soft white tray behind candy tiles
     g.fillColor = hexColor(BOARD_THEME.boardFrame);
-    g.roundRect(origin - 10, origin - 10, this.boardSizePx + 20, this.boardSizePx + 20, 18);
+    g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
     g.fill();
 
     for (let r = 0; r < size; r++) {
