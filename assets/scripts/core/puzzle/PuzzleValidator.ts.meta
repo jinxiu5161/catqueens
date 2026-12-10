@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "b9edb065-535c-58f6-be7b-7e094a36139e",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/puzzle/PuzzleValidator.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

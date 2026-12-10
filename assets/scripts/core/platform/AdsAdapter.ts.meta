@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "878dcd57-0ed4-58f2-a748-8962303b3459",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/platform/AdsAdapter.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

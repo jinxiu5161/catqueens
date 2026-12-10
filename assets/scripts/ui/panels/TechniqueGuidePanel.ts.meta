@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "fd51e99e-1c73-5302-9a87-34da72d434e9",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/panels/TechniqueGuidePanel.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

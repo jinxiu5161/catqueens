@@ -9,10 +9,10 @@ Cocos Creator **3.8.x** + TypeScript 单机逻辑解谜（iOS / Android）。
 完整步骤见 [`docs/COCOS_SETUP.md`](docs/COCOS_SETUP.md)。
 
 1. 用 **Cocos Creator 3.8.5** 打开本仓库根目录  
-2. 创建 `Boot` / `MainMenu` / `Game` / `CatBook` / `Settings` 五个场景并挂载对应脚本  
-3. 启动场景设为 `Boot` → 点**预览**；出包用 **项目 → 构建发布**  
+2. 五个场景已在 `assets/scenes/`（Boot / MainMenu / Game / CatBook / Settings），启动场景为 **Boot**  
+3. 点**预览**；出包用 **项目 → 构建发布**  
 
-> 场景文件需在本机编辑器创建一次（脚本已就绪，棋盘/HUD 由运行时搭建）。云端 Agent 无法替你点 Creator。
+> 棋盘 / HUD 由运行时搭建；首次打开会生成 `library/`、`temp/`（勿提交）。
 
 ## 目录
 

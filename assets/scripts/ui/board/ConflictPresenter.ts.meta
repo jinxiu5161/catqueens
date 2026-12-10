@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "85147b8c-4730-5e74-850a-90cbb5771d8e",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/board/ConflictPresenter.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

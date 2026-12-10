@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "b68df2a5-7d65-581e-823a-b50a61bae18a",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/input/BoardInputController.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

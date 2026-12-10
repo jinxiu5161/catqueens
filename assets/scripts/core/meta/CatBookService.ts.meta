@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "656602e4-3391-5aa4-b32c-10ddfcb9a173",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/meta/CatBookService.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

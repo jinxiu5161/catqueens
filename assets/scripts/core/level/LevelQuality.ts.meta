@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "a92ea253-fa54-53c4-b957-b9e5cb60ad92",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/LevelQuality.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

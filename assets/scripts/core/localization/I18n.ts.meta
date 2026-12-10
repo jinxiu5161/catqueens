@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "cad9d66f-15fb-56ef-a786-c8fe815a2261",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/localization/I18n.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

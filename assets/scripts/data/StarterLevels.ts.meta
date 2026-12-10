@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "8ad76074-241c-56eb-8f15-c703c02836f4",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/data/StarterLevels.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}
