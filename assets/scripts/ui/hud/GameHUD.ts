@@ -243,12 +243,12 @@ export class GameHUD extends Component {
     const keys = ['rules.color', 'rules.rowcol', 'rules.touch'] as const;
     let label = this.ruleCaptions[kind];
     if (!label) {
-      label = this.makeLabel(`RuleCap${kind}`, x, y, 17, true, 280, false);
+      label = this.makeLabel(`RuleCap${kind}`, x, y, 22, true, 300, false);
       label.color = hex(BOARD_THEME.text);
       this.ruleCaptions[kind] = label;
     }
     label.string = i18n.t(keys[kind]!);
-    label.lineHeight = 20;
+    label.lineHeight = 26;
     label.overflow = Label.Overflow.SHRINK;
     label.node.setPosition(x, y, 0);
   }

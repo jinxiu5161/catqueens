@@ -30,11 +30,11 @@ export const GAME_UI = {
   heartGap: 6,
 
   /** Gaps between major HUD blocks (center-to-center / edge-to-edge). */
-  gapBrandToLevel: 58,
+  gapBrandToLevel: 82,
   get levelY(): number {
     return this.brandY - this.gapBrandToLevel;
   },
-  levelFont: 48,
+  levelFont: 60,
   badgeW: 100,
   badgeH: 34,
   badgeGap: 14,
@@ -57,8 +57,8 @@ export const GAME_UI = {
   /** Progress → board top. */
   boardGapBelowProgress: 64,
 
-  /** Board bottom → first footer row. */
-  footerGapBelowBoard: 18,
+  /** Board bottom → first footer row (home / hint). */
+  footerGapBelowBoard: 44,
 
   topBtnH: 92,
   bottomBtnH: 84,
