@@ -37,7 +37,7 @@ export const GAME_UI = {
   levelFont: 60,
   badgeW: 100,
   badgeH: 34,
-  badgeGap: 14,
+  badgeGap: 28,
 
   gapLevelToRules: 52,
   rulesH: 190,

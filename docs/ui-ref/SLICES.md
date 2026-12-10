@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | `brand-cat.png` | `24:888` | 左上品牌猫头 |
 | `progress-cat.png` | `24:906` | 放置进度左侧猫 |
-| `piece-cat.png` | `24:924` | 棋盘猫棋子 |
+| `piece-cat.png` | `24:924` | 棋盘猫棋子（旧） |
+| `place-cat.png` | `24:3` | 棋盘放猫图标（当前） |
 | `heart.png` | `21:70` | 红心 |
 | `exclude.png` | `21:159` | 排除 × |
 | `rule-color.png` | `24:838` | 规则：色区 |

@@ -163,7 +163,7 @@ export class BoardView extends Component {
     const origin = -this.boardSizePx / 2;
     // Generous gutters like the Figma candy board
     const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(6, cell * 0.22);
+    const radius = Math.max(4, cell * 0.12);
 
     g.fillColor = hexColor(BOARD_THEME.boardFrame);
     g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
@@ -241,7 +241,7 @@ export class BoardView extends Component {
     if (!this.catLayer) return;
     let n = this.catSprites.get(index);
     if (!n || !n.isValid) {
-      n = mountUiSlice(this.catLayer, 'brandCat', x, y, size, `cat-${index}`);
+      n = mountUiSlice(this.catLayer, 'placeCat', x, y, size, `cat-${index}`);
       this.catSprites.set(index, n);
     } else {
       n.setPosition(x, y, 0);
@@ -263,7 +263,7 @@ export class BoardView extends Component {
 
     if (this.coachFocus.size > 0) {
       const gap = Math.max(3, cell * 0.07);
-      const radius = Math.max(5, cell * 0.2);
+      const radius = Math.max(3, cell * 0.12);
       // Cream-friendly dim on non-focus tiles.
       g.fillColor = hexColor('rgba(90,70,50,0.38)');
       for (let i = 0; i < size * size; i++) {
@@ -327,7 +327,7 @@ export class BoardView extends Component {
     }
 
     const gap = Math.max(3, cell * 0.07);
-    const radius = Math.max(5, cell * 0.2);
+    const radius = Math.max(3, cell * 0.12);
 
     if (this.pendingTapIndex >= 0) {
       const r = rowOf(this.pendingTapIndex, size);

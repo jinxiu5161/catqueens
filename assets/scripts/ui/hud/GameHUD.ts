@@ -141,8 +141,8 @@ export class GameHUD extends Component {
     const keys = ['ruleColor', 'ruleRowCol', 'ruleTouch'] as const;
     for (let i = 0; i < 3; i++) {
       const cx = firstCx + i * (colW + 8);
-      mountUiSlice(this.node, keys[i]!, cx, rulesCy + 22, 78, `rule-${keys[i]}`);
-      this.ensureRuleCaption(i, cx, rulesCy - 62);
+      mountUiSlice(this.node, keys[i]!, cx, rulesCy + 16, 78, `rule-${keys[i]}`);
+      this.ensureRuleCaption(i, cx, rulesCy - 48);
     }
 
     for (let i = 0; i < 3; i++) {

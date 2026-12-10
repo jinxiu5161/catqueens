@@ -7,6 +7,8 @@ export const UI_SLICES = {
   brandCat: 'ui/brand-cat',
   progressCat: 'ui/progress-cat',
   pieceCat: 'ui/piece-cat',
+  /** Figma node 24:3 — placed cat on board. */
+  placeCat: 'ui/place-cat',
   heart: 'ui/heart',
   exclude: 'ui/exclude',
   ruleColor: 'ui/rule-color',
