@@ -3,6 +3,7 @@ import {
   Button,
   Color,
   Component,
+  Graphics,
   Label,
   Node,
   UITransform,
@@ -12,6 +13,7 @@ import { i18n } from '../core/localization/I18n';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
 import { BOARD_THEME } from '../ui/board/BoardTheme';
+import { drawCatIcon } from '../ui/board/CellIcons';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
@@ -32,6 +34,23 @@ export class MainMenuController extends Component {
       size.width,
       size.height,
     );
+
+    const bg = new Node('Background');
+    bg.layer = root.layer;
+    bg.addComponent(UITransform).setContentSize(size.width, size.height);
+    const bgG = bg.addComponent(Graphics);
+    bgG.fillColor = hex(BOARD_THEME.background);
+    bgG.rect(-size.width / 2, -size.height / 2, size.width, size.height);
+    bgG.fill();
+    root.addChild(bg);
+
+    const deco = new Node('DecoCat');
+    deco.layer = root.layer;
+    deco.addComponent(UITransform).setContentSize(200, 200);
+    deco.setPosition(0, 420, 0);
+    const dg = deco.addComponent(Graphics);
+    drawCatIcon(dg, 0, 0, 180);
+    root.addChild(deco);
 
     this.addLabel('Brand', i18n.t('app.title'), 0, 280, 72, true);
     this.addLabel('Sub', i18n.t('app.subtitle'), 0, 200, 28, false);

@@ -1,27 +1,44 @@
-/** Region fill colors + hatch-friendly accents (not color-only). */
+/**
+ * Soft JP/KR candy palette for ages 6–12.
+ * Cream screen + pastel region tiles (reference Queens-style board).
+ */
 export const REGION_COLORS: ReadonlyArray<string> = [
-  '#7CB7A3',
-  '#E8B86D',
-  '#D9898F',
-  '#8FA6D6',
-  '#C4A484',
-  '#9BC4C4',
-  '#D4A5C9',
-  '#A8C686',
-  '#E0A878',
-  '#8BB5C9',
-  '#C9B896',
+  '#F6D96B', // soft yellow (large fields)
+  '#A8D98A', // mint green
+  '#F0A35E', // peach orange
+  '#F07A72', // coral red
+  '#B8BCC6', // cool gray
+  '#F2A0C0', // pink
+  '#B59BE0', // lilac
+  '#7EB6E8', // sky blue
+  '#6FCFB2', // teal
+  '#6FAE78', // leaf green
+  '#E8C27A', // sand
 ];
 
 export const BOARD_THEME = {
-  background: '#1B2A24',
-  boardFrame: '#F3E6C8',
-  gridLine: 'rgba(27,42,36,0.35)',
-  excluded: 'rgba(27,42,36,0.55)',
-  cat: '#F7F1E3',
+  background: '#F6F1E8',
+  boardFrame: '#FFFFFF',
+  /** White gutter between rounded tiles. */
+  cellGutter: '#FFFFFF',
+  gridLine: 'rgba(120, 96, 72, 0.12)',
+  regionEdge: 'rgba(120, 96, 72, 0.22)',
+  excluded: 'rgba(180, 90, 90, 0.35)',
+  cat: '#F4A261',
+  catFace: '#FFF8F0',
+  catEar: '#E8896A',
   conflict: '#E4572E',
-  hint: '#F4D35E',
-  highlight: 'rgba(244,211,94,0.35)',
-  text: '#F3E6C8',
-  accent: '#E8B86D',
+  hint: '#F4C430',
+  highlight: 'rgba(244, 196, 48, 0.28)',
+  text: '#6B4F3A',
+  textMuted: '#A08A78',
+  accent: '#E8A05A',
+  danger: '#E85D5D',
+  badge: '#F07A72',
+  badgeText: '#FFFFFF',
+  panel: '#EFE8DC',
+  panelStroke: 'rgba(140, 110, 80, 0.18)',
+  progressTrack: '#E5DDD0',
+  progressFill: '#F0A35E',
+  button: '#6B4F3A',
 };

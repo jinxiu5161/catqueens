@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Node, UITransform, view } from 'cc';
+import { _decorator, Color, Component, Graphics, Node, UITransform, view } from 'cc';
 import { LevelRepository } from '../core/level/LevelRepository';
 import { BoardInputController } from '../core/input/BoardInputController';
 import { i18n } from '../core/localization/I18n';
@@ -387,15 +387,20 @@ export class GameController extends Component {
     const bg = new Node('Background');
     bg.layer = root.layer;
     bg.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    const bgG = bg.addComponent(Graphics);
+    const cream = new Color();
+    cream.fromHEX(BOARD_THEME.background);
+    bgG.fillColor = cream;
+    bgG.rect(-visible.width / 2, -visible.height / 2, visible.width, visible.height);
+    bgG.fill();
     root.addChild(bg);
-    void BOARD_THEME;
     void Color;
 
     const boardNode = new Node('Board');
     boardNode.layer = root.layer;
-    boardNode.setPosition(0, 40, 0);
+    boardNode.setPosition(0, -40, 0);
     this.boardView = boardNode.addComponent(BoardView);
-    const side = Math.min(visible.width * 0.9, visible.height * 0.55, 980);
+    const side = Math.min(visible.width * 0.9, visible.height * 0.48, 920);
     this.boardView.boardSizePx = side;
     root.addChild(boardNode);
 

@@ -1,6 +1,7 @@
-import { _decorator, Button, Component, Label, Node, UITransform, Color } from 'cc';
+import { _decorator, Button, Color, Component, Graphics, Label, Node, UITransform, view } from 'cc';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
+import { BOARD_THEME } from '../ui/board/BoardTheme';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
@@ -11,8 +12,29 @@ export class SettingsController extends Component {
 
   onLoad(): void {
     saveService.setStorage(new CocosStorageAdapter());
+    const size = view.getVisibleSize();
+    const root = this.node;
+    (root.getComponent(UITransform) || root.addComponent(UITransform)).setContentSize(
+      size.width,
+      size.height,
+    );
+    const bg = new Node('Background');
+    bg.layer = root.layer;
+    bg.addComponent(UITransform).setContentSize(size.width, size.height);
+    const bgG = bg.addComponent(Graphics);
+    const cream = new Color();
+    cream.fromHEX(BOARD_THEME.background);
+    bgG.fillColor = cream;
+    bgG.rect(-size.width / 2, -size.height / 2, size.width, size.height);
+    bgG.fill();
+    root.addChild(bg);
+
     const title = this.mkLabel('设置', 0, 300, 48);
-    title.color = Color.WHITE;
+    title.color = (() => {
+      const c = new Color();
+      c.fromHEX(BOARD_THEME.text);
+      return c;
+    })();
 
     this.softLabel = this.mkLabel('', 0, 80, 28);
     this.refresh();
@@ -45,7 +67,9 @@ export class SettingsController extends Component {
     label.string = text;
     label.fontSize = size;
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
-    label.color = Color.WHITE;
+    const textColor = new Color();
+    textColor.fromHEX(BOARD_THEME.text);
+    label.color = textColor;
     this.node.addChild(n);
     return label;
   }
@@ -65,7 +89,9 @@ export class SettingsController extends Component {
     label.fontSize = 28;
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
-    label.color = Color.YELLOW;
+    const btnColor = new Color();
+    btnColor.fromHEX(BOARD_THEME.button);
+    label.color = btnColor;
     n.addChild(l);
     this.node.addChild(n);
   }

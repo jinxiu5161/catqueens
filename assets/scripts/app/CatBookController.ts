@@ -1,10 +1,27 @@
-import { _decorator, Button, Color, Component, Label, Node, UITransform } from 'cc';
+import {
+  _decorator,
+  Button,
+  Color,
+  Component,
+  Graphics,
+  Label,
+  Node,
+  UITransform,
+  view,
+} from 'cc';
 import { catBookService } from '../core/meta/CatBookService';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
+import { BOARD_THEME } from '../ui/board/BoardTheme';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
+
+function themeColor(hexStr: string): Color {
+  const c = new Color();
+  c.fromHEX(hexStr);
+  return c;
+}
 
 @ccclass('CatBookController')
 export class CatBookController extends Component {
@@ -13,6 +30,21 @@ export class CatBookController extends Component {
     const save = saveService.load();
     catBookService.syncUnlocks(save);
     saveService.save(save);
+
+    const size = view.getVisibleSize();
+    const root = this.node;
+    (root.getComponent(UITransform) || root.addComponent(UITransform)).setContentSize(
+      size.width,
+      size.height,
+    );
+    const bg = new Node('Background');
+    bg.layer = root.layer;
+    bg.addComponent(UITransform).setContentSize(size.width, size.height);
+    const bgG = bg.addComponent(Graphics);
+    bgG.fillColor = themeColor(BOARD_THEME.background);
+    bgG.rect(-size.width / 2, -size.height / 2, size.width, size.height);
+    bgG.fill();
+    root.addChild(bg);
 
     this.mkLabel('猫咪图鉴', 0, 400, 48);
     this.mkLabel(
@@ -41,7 +73,7 @@ export class CatBookController extends Component {
     label.string = text;
     label.fontSize = size;
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
-    label.color = Color.WHITE;
+    label.color = themeColor(BOARD_THEME.text);
     this.node.addChild(n);
   }
 
@@ -59,7 +91,7 @@ export class CatBookController extends Component {
     label.fontSize = 28;
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
-    label.color = Color.YELLOW;
+    label.color = themeColor(BOARD_THEME.button);
     n.addChild(l);
     this.node.addChild(n);
   }

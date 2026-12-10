@@ -152,53 +152,25 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(5, cell * 0.2);
 
+    // Soft white tray behind candy tiles
     g.fillColor = hexColor(BOARD_THEME.boardFrame);
-    g.rect(origin - 8, origin - 8, this.boardSizePx + 16, this.boardSizePx + 16);
+    g.roundRect(origin - 10, origin - 10, this.boardSizePx + 20, this.boardSizePx + 20, 18);
     g.fill();
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
         const region = level.regions[idx] ?? 0;
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        const w = cell - gap;
+        const h = cell - gap;
         g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.rect(x, y, cell, cell);
+        g.roundRect(x, y, w, h, radius);
         g.fill();
-
-        g.strokeColor = hexColor(BOARD_THEME.gridLine);
-        g.lineWidth = 1;
-        if (region % 3 === 1) {
-          g.moveTo(x + 6, y + 6);
-          g.lineTo(x + cell - 6, y + cell - 6);
-          g.stroke();
-        } else if (region % 3 === 2) {
-          g.moveTo(x + cell - 6, y + 6);
-          g.lineTo(x + 6, y + cell - 6);
-          g.stroke();
-        }
-      }
-    }
-
-    g.strokeColor = hexColor('#1B2A24');
-    g.lineWidth = 3;
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        const idx = r * size + c;
-        const region = level.regions[idx]!;
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        if (c + 1 >= size || level.regions[idx + 1] !== region) {
-          g.moveTo(x + cell, y);
-          g.lineTo(x + cell, y + cell);
-          g.stroke();
-        }
-        if (r + 1 >= size || level.regions[idx + size] !== region) {
-          g.moveTo(x, y);
-          g.lineTo(x + cell, y);
-          g.stroke();
-        }
       }
     }
   }
@@ -236,45 +208,45 @@ export class BoardView extends Component {
     const presented = presentConflicts(validation);
 
     if (this.coachFocus.size > 0) {
-      // Dim non-focus cells (HUD dim is drawn separately by TechniqueGuidePanel).
-      g.fillColor = hexColor('rgba(8,12,10,0.72)');
+      const gap = Math.max(3, cell * 0.07);
+      const radius = Math.max(5, cell * 0.2);
+      // Cream-friendly dim on non-focus tiles.
+      g.fillColor = hexColor('rgba(90,70,50,0.38)');
       for (let i = 0; i < size * size; i++) {
         if (this.coachFocus.has(i)) continue;
         const r = rowOf(i, size);
         const c = colOf(i, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.rect(x, y, cell, cell);
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        g.roundRect(x, y, cell - gap, cell - gap, radius);
         g.fill();
       }
 
-      // Soft gold wash across the whole focus band (reference yellow glow).
       for (const idx of this.coachFocus) {
         const r = rowOf(idx, size);
         const c = colOf(idx, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.fillColor = hexColor('rgba(244,211,94,0.28)');
-        g.rect(x, y, cell, cell);
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        g.fillColor = hexColor('rgba(244,196,48,0.22)');
+        g.roundRect(x, y, cell - gap, cell - gap, radius);
         g.fill();
-        g.strokeColor = hexColor('rgba(244,211,94,0.85)');
+        g.strokeColor = hexColor('rgba(244,180,40,0.9)');
         g.lineWidth = 3;
-        g.rect(x + 2, y + 2, cell - 4, cell - 4);
+        g.roundRect(x + 2, y + 2, cell - gap - 4, cell - gap - 4, Math.max(3, radius - 2));
         g.stroke();
       }
 
-      // Stronger coral/pink rim on cells the player must exclude.
       for (const idx of this.coachTargets) {
         const r = rowOf(idx, size);
         const c = colOf(idx, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.fillColor = hexColor('rgba(232,120,140,0.28)');
-        g.rect(x + 4, y + 4, cell - 8, cell - 8);
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        g.fillColor = hexColor('rgba(232,120,140,0.22)');
+        g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
         g.fill();
         g.strokeColor = hexColor('#E8899A');
-        g.lineWidth = 4;
-        g.rect(x + 4, y + 4, cell - 8, cell - 8);
+        g.lineWidth = 3.5;
+        g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
         g.stroke();
       }
 
@@ -300,25 +272,28 @@ export class BoardView extends Component {
       }
     }
 
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(5, cell * 0.2);
+
     if (this.pendingTapIndex >= 0) {
       const r = rowOf(this.pendingTapIndex, size);
       const c = colOf(this.pendingTapIndex, size);
-      const x = origin + c * cell;
-      const y = origin + (size - 1 - r) * cell;
+      const x = origin + c * cell + gap / 2;
+      const y = origin + (size - 1 - r) * cell + gap / 2;
       g.strokeColor = hexColor(BOARD_THEME.accent);
-      g.lineWidth = 2;
-      g.rect(x + 6, y + 6, cell - 12, cell - 12);
+      g.lineWidth = 2.5;
+      g.roundRect(x + 4, y + 4, cell - gap - 8, cell - gap - 8, Math.max(3, radius - 2));
       g.stroke();
     }
 
     for (const idx of this.hintCells) {
       const r = rowOf(idx, size);
       const c = colOf(idx, size);
-      const x = origin + c * cell;
-      const y = origin + (size - 1 - r) * cell;
+      const x = origin + c * cell + gap / 2;
+      const y = origin + (size - 1 - r) * cell + gap / 2;
       g.strokeColor = hexColor(BOARD_THEME.hint);
-      g.lineWidth = 4;
-      g.rect(x + 4, y + 4, cell - 8, cell - 8);
+      g.lineWidth = 3.5;
+      g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
       g.stroke();
     }
 

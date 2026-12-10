@@ -76,7 +76,7 @@ export class ActionBar extends Component {
     label.fontSize = 26;
     label.color = (() => {
       const c = new Color();
-      c.fromHEX(BOARD_THEME.accent);
+      c.fromHEX(BOARD_THEME.button);
       return c;
     })();
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
