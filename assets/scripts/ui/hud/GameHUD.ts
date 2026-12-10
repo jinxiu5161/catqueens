@@ -11,6 +11,7 @@ import type { SessionSnapshot } from '../../app/GameSession';
 import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
 import { drawCatIcon } from '../board/CellIcons';
+import { mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass } = _decorator;
 
@@ -21,8 +22,8 @@ function hex(c: string): Color {
 }
 
 /**
- * Figma game HUD (from cut-frame screenshot):
- * brand TL + hearts TR → level + badge → 3 rule cards → 放置进度 bar.
+ * Figma game HUD (frame 21:53): brand + hearts → level + badge → rules → 放置进度.
+ * Prefers PNG slices under resources/ui; Graphics remains as soft fallback.
  */
 @ccclass('GameHUD')
 export class GameHUD extends Component {
@@ -35,6 +36,8 @@ export class GameHUD extends Component {
   private messageLabel: Label | null = null;
   private chrome: Graphics | null = null;
   private ruleCaptions: Array<Label | null> = [null, null, null];
+  private heartIcons: Node[] = [];
+  private slicesMounted = false;
 
   onLoad(): void {
     const chromeNode = new Node('HudChrome');
@@ -43,15 +46,16 @@ export class GameHUD extends Component {
     this.chrome = chromeNode.addComponent(Graphics);
     this.node.addChild(chromeNode);
 
-    this.brandLabel = this.makeLabel('Brand', -320, 910, 28, true, 360);
+    this.brandLabel = this.makeLabel('Brand', -300, 910, 28, true, 360);
     if (this.brandLabel) {
       this.brandLabel.string = i18n.t('app.title');
+      this.brandLabel.color = hex(BOARD_THEME.brandText);
       this.brandLabel.horizontalAlign = Label.HorizontalAlign.LEFT;
     }
 
-    this.heartsLabel = this.makeLabel('Hearts', 380, 910, 30, false, 200);
+    this.heartsLabel = this.makeLabel('Hearts', 380, 910, 22, false, 200);
     if (this.heartsLabel) {
-      this.heartsLabel.color = hex(BOARD_THEME.heart);
+      this.heartsLabel.color = hex(BOARD_THEME.badgeText);
       this.heartsLabel.horizontalAlign = Label.HorizontalAlign.RIGHT;
     }
 
@@ -61,15 +65,18 @@ export class GameHUD extends Component {
     this.badgeLabel = this.makeLabel('Badge', 160, 845, 22, true, 110);
     if (this.badgeLabel) this.badgeLabel.color = hex(BOARD_THEME.badgeText);
 
-    this.progressTitle = this.makeLabel('ProgTitle', -280, 548, 24, true, 200);
+    this.progressTitle = this.makeLabel('ProgTitle', -220, 548, 24, true, 200);
     if (this.progressTitle) {
       this.progressTitle.string = i18n.t('hud.place_progress');
+      this.progressTitle.color = hex(BOARD_THEME.brandText);
       this.progressTitle.horizontalAlign = Label.HorizontalAlign.LEFT;
     }
     this.progressLabel = this.makeLabel('ProgCount', 300, 548, 26, true, 140);
     if (this.progressLabel) this.progressLabel.color = hex(BOARD_THEME.progressText);
 
     this.messageLabel = this.makeLabel('Message', 0, -880, 24, false, 900);
+
+    this.mountStaticSlices();
   }
 
   render(snap: SessionSnapshot, message = ''): void {
@@ -81,8 +88,10 @@ export class GameHUD extends Component {
       this.badgeLabel.node.active = !!snap.level.difficultyLabel;
     }
     if (this.heartsLabel) {
-      this.heartsLabel.string = this.formatHearts(snap.hearts, snap.heartsMax);
+      // Heart PNGs handle icons; keep empty (or count fallback if slices missing).
+      this.heartsLabel.string = this.slicesMounted ? '' : this.formatHearts(snap.hearts, snap.heartsMax);
     }
+    this.syncHearts(snap.hearts, snap.heartsMax);
     if (this.progressLabel) {
       this.progressLabel.string = `${snap.validation.validCatCount} / ${snap.level.size}`;
     }
@@ -92,22 +101,66 @@ export class GameHUD extends Component {
     this.drawChrome(snap);
   }
 
+  private mountStaticSlices(): void {
+    // Brand + progress cats
+    mountUiSlice(this.node, 'brandCat', -470, 910, 48);
+    mountUiSlice(this.node, 'progressCat', -400, 548, 44);
+
+    // Three rule diagrams
+    const slots = [-300, 0, 300];
+    const keys = ['ruleColor', 'ruleRowCol', 'ruleTouch'] as const;
+    for (let i = 0; i < slots.length; i++) {
+      mountUiSlice(this.node, keys[i]!, slots[i]!, 690, 96, `rule-${keys[i]}`);
+      this.ensureRuleCaption(i, slots[i]!, 610);
+    }
+
+    // Heart icons (up to 3 slots)
+    for (let i = 0; i < 3; i++) {
+      const h = mountUiSlice(this.node, 'heart', 420 - i * 36, 910, 28, `heart-${i}`);
+      h.active = false;
+      this.heartIcons.push(h);
+    }
+    this.slicesMounted = true;
+  }
+
+  private syncHearts(hearts: number, max: number): void {
+    const n = Math.max(0, Math.min(this.heartIcons.length, max));
+    for (let i = 0; i < this.heartIcons.length; i++) {
+      const node = this.heartIcons[i]!;
+      node.active = i < n && i < hearts;
+      node.setPosition(420 - i * 36, 910, 0);
+    }
+  }
+
   private drawChrome(snap: SessionSnapshot): void {
     if (!this.chrome) return;
     const g = this.chrome;
     g.clear();
 
-    // Brand cat mark
+    // Soft fallback brand cat if slice inactive
     drawCatIcon(g, -470, 910, 56);
 
-    // White card behind mid content
+    // Heart pill
+    g.fillColor = hex(BOARD_THEME.heartPill);
+    g.roundRect(300, 888, 180, 44, 22);
+    g.fill();
+
+    // Rules card
     g.fillColor = hex(BOARD_THEME.card);
-    g.roundRect(-500, 500, 1000, 430, 28);
+    g.roundRect(-500, 560, 1000, 240, 28);
     g.fill();
     g.strokeColor = hex(BOARD_THEME.panelStroke);
     g.lineWidth = 2;
-    g.roundRect(-500, 500, 1000, 430, 28);
+    g.roundRect(-500, 560, 1000, 240, 28);
     g.stroke();
+
+    // Rule column insets
+    const slots = [-300, 0, 300];
+    for (const x of slots) {
+      g.fillColor = hex(BOARD_THEME.panelInset);
+      g.roundRect(x - 140, 585, 280, 190, 16);
+      g.fill();
+    }
 
     if (snap.level.difficultyLabel) {
       g.fillColor = hex(BOARD_THEME.badge);
@@ -115,21 +168,12 @@ export class GameHUD extends Component {
       g.fill();
     }
 
-    // Rules: three columns, diagram above caption
-    const panelY = 620;
-    const slots = [-300, 0, 300];
-    for (let i = 0; i < slots.length; i++) {
-      const x = slots[i]!;
-      this.drawRuleMini(g, x, panelY + 70, i);
-      this.ensureRuleCaption(i, x, panelY + 8);
-    }
-
-    // Progress row
+    // Progress track + soft fallback cat
     const barY = 535;
     const barX = -120;
     const barW = 380;
     const barH = 18;
-    drawCatIcon(g, -340, barY + 6, 58);
+    drawCatIcon(g, -400, barY + 8, 50);
     g.fillColor = hex(BOARD_THEME.progressTrack);
     g.roundRect(barX, barY, barW, barH, 9);
     g.fill();
@@ -139,54 +183,6 @@ export class GameHUD extends Component {
       g.fillColor = hex(BOARD_THEME.progressFill);
       g.roundRect(barX, barY, fillW, barH, 9);
       g.fill();
-    }
-  }
-
-  private drawRuleMini(g: Graphics, cx: number, cy: number, kind: number): void {
-    const cell = 15;
-    const gap = 2;
-    const originX = cx - (cell * 3 + gap * 2) / 2;
-    const originY = cy - (cell * 3 + gap * 2) / 2;
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        const x = originX + c * (cell + gap);
-        const y = originY + (2 - r) * (cell + gap);
-        let fill = '#EFDE8D';
-        if (kind === 0) fill = r === 1 || c === 1 ? '#E5A596' : '#EFDE8D';
-        else if (kind === 1) fill = r === 1 || c === 1 ? '#99BBE2' : '#EFDE8D';
-        g.fillColor = hex(fill);
-        g.roundRect(x, y, cell, cell, 4);
-        g.fill();
-      }
-    }
-    drawCatIcon(g, cx, cy - 1, 32);
-    g.strokeColor = hex('#5D4037');
-    g.lineWidth = 1.8;
-    const mark = (r: number, c: number): void => {
-      const x = originX + c * (cell + gap) + cell / 2;
-      const y = originY + (2 - r) * (cell + gap) + cell / 2;
-      const s = 3.5;
-      g.moveTo(x - s, y - s);
-      g.lineTo(x + s, y + s);
-      g.stroke();
-      g.moveTo(x + s, y - s);
-      g.lineTo(x - s, y + s);
-      g.stroke();
-    };
-    if (kind === 0) {
-      mark(0, 1);
-      mark(1, 0);
-      mark(1, 2);
-      mark(2, 1);
-    } else if (kind === 1) {
-      mark(1, 0);
-      mark(1, 2);
-      mark(0, 1);
-      mark(2, 1);
-    } else {
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-        if (!(r === 1 && c === 1)) mark(r, c);
-      }
     }
   }
 

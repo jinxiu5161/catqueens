@@ -1,53 +1,57 @@
 /**
- * Soft JP/KR candy palette — matches exported Figma game frame.
+ * Soft JP/KR candy palette — Figma frame 21:53 (猫咪皇后 · UI 优化).
  */
 export const REGION_COLORS: ReadonlyArray<string> = [
-  '#EFDE8D', // pale yellow
-  '#E5A596', // soft salmon / pink
-  '#D3B0D3', // light purple
-  '#99BBE2', // light blue
-  '#C4CCD3', // cool gray
-  '#F2B8A8', // peach pink
-  '#C9B6E8', // lavender
-  '#A8D4A0', // soft green
-  '#F0C878', // warm sand
-  '#8EB8E0', // mid blue
+  '#ED9A90', // coral
+  '#F5D97D', // gold
+  '#F0B57A', // soft orange
+  '#F2B8C8', // pink
+  '#8CBCE2', // sky blue
+  '#B6A2DC', // lilac
+  '#AED38C', // leaf green
   '#E8C0B8', // dusty rose
+  '#C9B6E8', // lavender
+  '#99BBE2', // mid blue
+  '#EFDE8D', // pale yellow
 ];
 
 export const BOARD_THEME = {
-  background: '#F7F3E9',
-  boardFrame: '#FFFFFF',
-  cellGutter: '#FFFFFF',
-  gridLine: 'rgba(93, 64, 55, 0.08)',
-  regionEdge: 'rgba(93, 64, 55, 0.14)',
-  excluded: 'rgba(93, 64, 55, 0.35)',
+  background: '#FBF6ED',
+  boardFrame: '#FFFCF7',
+  cellGutter: '#FFFCF7',
+  gridLine: 'rgba(57, 40, 34, 0.08)',
+  regionEdge: 'rgba(57, 40, 34, 0.12)',
+  excluded: 'rgba(57, 40, 34, 0.35)',
   cat: '#F0A04A',
   catFace: '#FFF6EC',
   catEar: '#E8896A',
-  catBorder: '#73A942',
+  catBorder: '#5F8C43',
+  catCellFill: '#AED38C',
   crown: '#E8B84A',
   conflict: '#E4572E',
-  hint: '#8D4B3D',
-  highlight: 'rgba(141, 75, 61, 0.2)',
-  text: '#5D4037',
-  textMuted: '#9A8B7A',
-  levelTitle: '#5D4037',
-  accent: '#8D4B3D',
-  danger: '#5D4037',
+  hint: '#966128',
+  highlight: 'rgba(150, 97, 40, 0.22)',
+  text: '#392822',
+  textMuted: '#76584A',
+  brandText: '#76584A',
+  levelTitle: '#392822',
+  accent: '#A83D2F',
+  danger: '#A83D2F',
   heart: '#C62828',
-  badge: '#F8D0C8',
-  badgeText: '#8D4B3D',
-  panel: '#FFFFFF',
-  panelInset: '#FAF6F0',
-  panelStroke: 'rgba(93, 64, 55, 0.1)',
-  progressTrack: '#EDE6DA',
-  progressFill: '#8D4B3D',
-  progressText: '#5D4037',
-  button: '#5D4037',
-  buttonPrimary: '#8D4B3D',
-  buttonHintBg: '#F3E6DC',
-  buttonHomeBg: '#FFFFFF',
-  buttonHomeStroke: '#5D4037',
-  card: '#FFFFFF',
+  heartPill: '#F8E2D8',
+  badge: '#F8E2D8',
+  badgeText: '#A83D2F',
+  panel: '#FFFCF7',
+  panelInset: '#F8EFE3',
+  panelStroke: '#EBDCCB',
+  progressTrack: '#EADDD0',
+  progressFill: '#C26744',
+  progressText: '#392822',
+  button: '#392822',
+  buttonPrimary: '#A83D2F',
+  buttonHintBg: '#F8E2D8',
+  buttonHintStroke: '#F0CDBF',
+  buttonHomeBg: '#FFFCF7',
+  buttonHomeStroke: '#EBDCCB',
+  card: '#FFFCF7',
 };

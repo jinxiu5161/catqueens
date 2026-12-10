@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "ee36eafc-bbbe-4c61-8b6f-a1bea093eba3",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/UiSlices.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

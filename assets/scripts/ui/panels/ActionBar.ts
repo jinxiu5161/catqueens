@@ -10,6 +10,8 @@ import {
 } from 'cc';
 import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
+import { mountUiSlice } from '../UiSpriteMount';
+import type { UiSliceKey } from '../UiSlices';
 
 const { ccclass } = _decorator;
 
@@ -51,12 +53,14 @@ export class ActionBar extends Component {
       fill: BOARD_THEME.buttonHomeBg,
       stroke: BOARD_THEME.buttonHomeStroke,
       text: BOARD_THEME.button,
+      icon: 'iconHome',
     }, () => this.handlers?.onHome());
 
     this.makeFilledButton(bar, 'hint', i18n.t('btn.hint'), 220, 55, 400, 78, {
       fill: BOARD_THEME.buttonHintBg,
-      stroke: BOARD_THEME.buttonHintBg,
+      stroke: BOARD_THEME.buttonHintStroke,
       text: BOARD_THEME.accent,
+      icon: 'iconHint',
     }, () => this.handlers?.onHint());
 
     this.applyBtn = this.makeFilledButton(bar, 'apply', i18n.t('btn.apply_hint'), -220, -55, 400, 78, {
@@ -92,6 +96,8 @@ export class ActionBar extends Component {
       fill: BOARD_THEME.buttonPrimary,
       stroke: BOARD_THEME.buttonPrimary,
       text: '#FFFFFF',
+      icon: 'iconNext',
+      iconAfter: true,
     }, () => this.handlers?.onNext());
   }
 
@@ -118,7 +124,13 @@ export class ActionBar extends Component {
     y: number,
     w: number,
     h: number,
-    colors: { fill: string; stroke: string; text: string },
+    colors: {
+      fill: string;
+      stroke: string;
+      text: string;
+      icon?: UiSliceKey;
+      iconAfter?: boolean;
+    },
     cb: () => void,
   ): Node {
     const n = new Node(name);
@@ -139,17 +151,26 @@ export class ActionBar extends Component {
     btn.transition = Button.Transition.SCALE;
     n.on(Button.EventType.CLICK, cb, this);
 
+    const hasIcon = !!colors.icon;
     const labelNode = new Node('Label');
     labelNode.layer = n.layer;
-    labelNode.addComponent(UITransform).setContentSize(w, h);
+    labelNode.addComponent(UITransform).setContentSize(w - (hasIcon ? 40 : 0), h);
+    labelNode.setPosition(hasIcon ? (colors.iconAfter ? -12 : 16) : 0, hasIcon && !colors.iconAfter ? -8 : 0, 0);
     const label = labelNode.addComponent(Label);
     label.string = text;
-    label.fontSize = 28;
+    label.fontSize = hasIcon && !colors.iconAfter ? 24 : 28;
     label.isBold = true;
     label.color = hex(colors.text);
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
     n.addChild(labelNode);
+
+    if (colors.icon) {
+      const ix = colors.iconAfter ? 70 : 0;
+      const iy = colors.iconAfter ? 0 : 14;
+      mountUiSlice(n, colors.icon, ix, iy, 28);
+    }
+
     parent.addChild(n);
     return n;
   }
