@@ -141,8 +141,8 @@ export class GameHUD extends Component {
     const keys = ['ruleColor', 'ruleRowCol', 'ruleTouch'] as const;
     for (let i = 0; i < 3; i++) {
       const cx = firstCx + i * (colW + 8);
-      mountUiSlice(this.node, keys[i]!, cx, rulesCy + 28, 88, `rule-${keys[i]}`);
-      this.ensureRuleCaption(i, cx, rulesCy - 72);
+      mountUiSlice(this.node, keys[i]!, cx, rulesCy + 22, 78, `rule-${keys[i]}`);
+      this.ensureRuleCaption(i, cx, rulesCy - 62);
     }
 
     for (let i = 0; i < 3; i++) {
@@ -152,16 +152,21 @@ export class GameHUD extends Component {
     }
   }
 
+  private heartPillMetrics(hearts: number): { pillW: number; pillX: number; startX: number; show: number } {
+    const show = Math.max(0, hearts);
+    const inner =
+      show <= 0
+        ? 0
+        : show * GAME_UI.heartSize + Math.max(0, show - 1) * GAME_UI.heartGap;
+    const pillW = Math.max(GAME_UI.heartsPillMinW, inner + GAME_UI.heartsPillPadX * 2);
+    const pillX = GAME_UI.right - pillW;
+    const startX = pillX + (pillW - inner) / 2 + GAME_UI.heartSize / 2;
+    return { pillW, pillX, startX, show };
+  }
+
   private syncHearts(hearts: number, max: number): void {
-    const show = Math.max(0, Math.min(this.heartIcons.length, hearts, max));
-    const pillRight = GAME_UI.right;
-    const pillW =
-      GAME_UI.heartsPillW -
-      40 +
-      show * GAME_UI.heartSize +
-      Math.max(0, show - 1) * GAME_UI.heartGap;
-    const pillLeft = pillRight - Math.max(GAME_UI.heartsPillW, pillW);
-    const startX = pillLeft + 18 + GAME_UI.heartSize / 2;
+    const n = Math.max(0, Math.min(this.heartIcons.length, hearts, max));
+    const { startX, show } = this.heartPillMetrics(n);
     for (let i = 0; i < this.heartIcons.length; i++) {
       const node = this.heartIcons[i]!;
       if (i < show) {
@@ -180,14 +185,9 @@ export class GameHUD extends Component {
     const L = GAME_UI.left;
     const W = GAME_UI.contentW;
 
-    // Hearts pill (tight to icon count)
-    const hearts = Math.max(0, snap.hearts);
-    const pillW = Math.max(
-      GAME_UI.heartsPillW,
-      36 + hearts * GAME_UI.heartSize + Math.max(0, hearts - 1) * GAME_UI.heartGap,
-    );
+    // Hearts pill — icons centered inside
+    const { pillW, pillX } = this.heartPillMetrics(Math.max(0, snap.hearts));
     const pillH = GAME_UI.heartsPillH;
-    const pillX = GAME_UI.right - pillW;
     const pillY = GAME_UI.brandY - pillH / 2;
     g.fillColor = hex(BOARD_THEME.heartPill);
     g.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
@@ -243,12 +243,13 @@ export class GameHUD extends Component {
     const keys = ['rules.color', 'rules.rowcol', 'rules.touch'] as const;
     let label = this.ruleCaptions[kind];
     if (!label) {
-      label = this.makeLabel(`RuleCap${kind}`, x, y, 18, true, 200, false);
+      label = this.makeLabel(`RuleCap${kind}`, x, y, 17, true, 280, false);
       label.color = hex(BOARD_THEME.text);
       this.ruleCaptions[kind] = label;
     }
-    label.string = i18n.t(keys[kind]!).replace(' ', '\n');
-    label.lineHeight = 24;
+    label.string = i18n.t(keys[kind]!);
+    label.lineHeight = 20;
+    label.overflow = Label.Overflow.SHRINK;
     label.node.setPosition(x, y, 0);
   }
 

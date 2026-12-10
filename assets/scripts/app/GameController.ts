@@ -404,9 +404,9 @@ export class GameController extends Component {
 
     const boardNode = new Node('Board');
     boardNode.layer = root.layer;
-    // Board width matches content column so left/right margins equal brand edges.
-    const side = Math.min(GAME_UI.contentW, visible.width * 0.9, visible.height * 0.4);
-    const boardY = GAME_UI.progressY - 36 - side / 2 - 8;
+    // Same width as rules card (GAME_UI.contentW) so L/R edges align; don't shrink via height.
+    const side = Math.min(GAME_UI.contentW, Math.max(640, visible.width - 80));
+    const boardY = GAME_UI.progressY - GAME_UI.boardGapBelowProgress - side / 2;
     boardNode.setPosition(0, boardY, 0);
     this.boardView = boardNode.addComponent(BoardView);
     this.boardView.boardSizePx = side;

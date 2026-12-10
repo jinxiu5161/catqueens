@@ -182,12 +182,9 @@ export class BoardView extends Component {
         const y = origin + (size - 1 - r) * cell + gap / 2;
         const w = cell - gap;
         const h = cell - gap;
-        // Placed cat: soft green fill, no stroke (stroke is for hints only).
-        const fill =
-          board[idx] === 'CAT'
-            ? BOARD_THEME.catCellFill
-            : REGION_COLORS[region % REGION_COLORS.length]!;
-        g.fillColor = hexColor(fill);
+        // Keep region color under the cat (no green fill); hint stroke is separate.
+        void board;
+        g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
         g.roundRect(x, y, w, h, radius);
         g.fill();
       }

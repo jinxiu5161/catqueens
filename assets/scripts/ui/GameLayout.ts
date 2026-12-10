@@ -1,11 +1,11 @@
 /**
  * Shared game-frame layout (1080×1920 design space), aligned to Figma 21:53.
- * Content column left edge is the alignment guide for brand / level / board.
+ * Content column left edge aligns brand / level / rules / board.
  */
 export const GAME_UI = {
   designW: 1080,
   designH: 1920,
-  /** Inner content width; left = -contentW/2. */
+  /** Inner content width; left = -contentW/2. Board must use this same width. */
   contentW: 960,
   get left(): number {
     return -this.contentW / 2;
@@ -14,42 +14,39 @@ export const GAME_UI = {
     return this.contentW / 2;
   },
 
-  brandY: 900,
+  brandY: 910,
   brandIcon: 40,
   brandGap: 12,
   brandFont: 28,
 
-  heartsPillW: 96,
+  heartsPillMinW: 88,
   heartsPillH: 40,
-  heartSize: 28,
-  heartGap: 8,
+  heartsPillPadX: 16,
+  heartSize: 26,
+  heartGap: 6,
 
-  levelY: 830,
-  levelFont: 52,
+  levelY: 848,
+  levelFont: 50,
   badgeW: 100,
   badgeH: 34,
-  badgeGap: 16,
+  badgeGap: 14,
 
-  /** Rules card */
-  rulesY: 590,
-  rulesH: 230,
-  rulesPad: 16,
-  rulesGapBelow: 36,
+  /** Rules card — sit closer under level+badge. */
+  rulesY: 710,
+  rulesH: 200,
+  rulesPad: 14,
+  rulesGapBelow: 24,
 
-  /** Progress row center Y — rulesY - rulesH/2 - gap - rowH/2 */
+  /** Progress row center Y */
   get progressY(): number {
-    return this.rulesY - this.rulesH / 2 - this.rulesGapBelow - 22;
+    return this.rulesY - this.rulesH / 2 - this.rulesGapBelow - 20;
   },
-  progressIcon: 44,
+  progressIcon: 40,
   progressBarH: 16,
 
-  /** Board sits below progress with breathing room. */
-  boardGapBelowProgress: 28,
-  get boardTop(): number {
-    return this.progressY - 28 - this.boardGapBelowProgress;
-  },
+  /** Extra space between progress and board top. */
+  boardGapBelowProgress: 52,
 
-  /** Footer (ActionBar root local). */
   footerY: -780,
   topBtnH: 72,
   bottomBtnH: 64,

@@ -81,13 +81,13 @@ export function drawCatIcon(
   g.fill();
 }
 
-/** Dark gray × like the Figma board marks. */
+/** White × on colored cells (readable on pastel regions). */
 export function drawExcludeIcon(
   g: Graphics,
   cx: number,
   cy: number,
   cell: number,
-  stroke = '#5D4037',
+  stroke = '#FFFFFF',
 ): void {
   const s = cell * 0.22;
   g.strokeColor = hex(stroke);
