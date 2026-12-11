@@ -251,6 +251,32 @@ export class BoardView extends Component {
     }
   }
 
+  private strokeCell(
+    g: Graphics,
+    index: number,
+    size: number,
+    cell: number,
+    origin: number,
+    gap: number,
+    radius: number,
+    style: { fill: string; stroke: string; lineWidth: number },
+  ): void {
+    const r = rowOf(index, size);
+    const c = colOf(index, size);
+    const x = origin + c * cell + gap / 2;
+    const y = origin + (size - 1 - r) * cell + gap / 2;
+    const w = cell - gap;
+    const h = cell - gap;
+    const inset = Math.max(2, style.lineWidth * 0.35);
+    g.fillColor = hexColor(style.fill);
+    g.roundRect(x, y, w, h, radius);
+    g.fill();
+    g.strokeColor = hexColor(style.stroke);
+    g.lineWidth = style.lineWidth;
+    g.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(2, radius - 1));
+    g.stroke();
+  }
+
   private redrawOverlay(): void {
     if (!this.overlay || !this.snap) return;
     const g = this.overlay;
@@ -261,95 +287,56 @@ export class BoardView extends Component {
     const origin = -this.boardSizePx / 2;
     const presented = presentConflicts(validation);
 
-    if (this.coachFocus.size > 0) {
-      const gap = Math.max(3, cell * 0.07);
-      const radius = Math.max(3, cell * 0.12);
-      // Cream-friendly dim on non-focus tiles.
-      g.fillColor = hexColor('rgba(90,70,50,0.38)');
-      for (let i = 0; i < size * size; i++) {
-        if (this.coachFocus.has(i)) continue;
-        const r = rowOf(i, size);
-        const c = colOf(i, size);
-        const x = origin + c * cell + gap / 2;
-        const y = origin + (size - 1 - r) * cell + gap / 2;
-        g.roundRect(x, y, cell - gap, cell - gap, radius);
-        g.fill();
-      }
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(3, cell * 0.12);
+    const strokeW = Math.max(5.5, cell * 0.12);
 
+    // Coach: only teaching-related + actionable cells (no full-board dim).
+    if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {
       for (const idx of this.coachFocus) {
-        const r = rowOf(idx, size);
-        const c = colOf(idx, size);
-        const x = origin + c * cell + gap / 2;
-        const y = origin + (size - 1 - r) * cell + gap / 2;
-        g.fillColor = hexColor('rgba(244,196,48,0.22)');
-        g.roundRect(x, y, cell - gap, cell - gap, radius);
-        g.fill();
-        g.strokeColor = hexColor('rgba(244,180,40,0.9)');
-        g.lineWidth = 3;
-        g.roundRect(x + 2, y + 2, cell - gap - 4, cell - gap - 4, Math.max(3, radius - 2));
-        g.stroke();
+        if (this.coachTargets.has(idx)) continue;
+        this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+          fill: BOARD_THEME.coachFocusFill,
+          stroke: BOARD_THEME.coachFocus,
+          lineWidth: Math.max(4, cell * 0.09),
+        });
       }
-
       for (const idx of this.coachTargets) {
-        const r = rowOf(idx, size);
-        const c = colOf(idx, size);
-        const x = origin + c * cell + gap / 2;
-        const y = origin + (size - 1 - r) * cell + gap / 2;
-        g.fillColor = hexColor('rgba(232,120,140,0.22)');
-        g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
-        g.fill();
-        g.strokeColor = hexColor('#E8899A');
-        g.lineWidth = 3.5;
-        g.roundRect(x + 3, y + 3, cell - gap - 6, cell - gap - 6, Math.max(3, radius - 2));
-        g.stroke();
+        this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+          fill: BOARD_THEME.hintFill,
+          stroke: BOARD_THEME.hint,
+          lineWidth: strokeW,
+        });
       }
-
       if (this.coachPointer >= 0) {
         this.drawCoachHand(g, this.coachPointer, size, cell, origin);
       }
     }
 
+    // Long-press: only the pressed cell (not whole row/col/region).
     if (this.highlightIndex >= 0) {
-      const hr = rowOf(this.highlightIndex, size);
-      const hc = colOf(this.highlightIndex, size);
-      const regionId = level.regions[this.highlightIndex]!;
-      g.fillColor = hexColor(BOARD_THEME.highlight);
-      for (let i = 0; i < size * size; i++) {
-        const r = rowOf(i, size);
-        const c = colOf(i, size);
-        if (r === hr || c === hc || level.regions[i] === regionId) {
-          const x = origin + c * cell;
-          const y = origin + (size - 1 - r) * cell;
-          g.rect(x, y, cell, cell);
-          g.fill();
-        }
-      }
+      this.strokeCell(g, this.highlightIndex, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.highlight,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
-
-    const gap = Math.max(3, cell * 0.07);
-    const radius = Math.max(3, cell * 0.12);
 
     if (this.pendingTapIndex >= 0) {
-      const r = rowOf(this.pendingTapIndex, size);
-      const c = colOf(this.pendingTapIndex, size);
-      const x = origin + c * cell + gap / 2;
-      const y = origin + (size - 1 - r) * cell + gap / 2;
-      g.strokeColor = hexColor(BOARD_THEME.accent);
-      g.lineWidth = 2.5;
-      g.roundRect(x + 4, y + 4, cell - gap - 8, cell - gap - 8, Math.max(3, radius - 2));
-      g.stroke();
+      this.strokeCell(g, this.pendingTapIndex, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.hintFill,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
 
+    // Hint ticket: only targetCells — thick terracotta ring + soft fill.
     for (const idx of this.hintCells) {
-      const r = rowOf(idx, size);
-      const c = colOf(idx, size);
-      const x = origin + c * cell + gap / 2;
-      const y = origin + (size - 1 - r) * cell + gap / 2;
-      // Hint cells get the brown stroke; placed cats do not.
-      g.strokeColor = hexColor(BOARD_THEME.hint);
-      g.lineWidth = Math.max(3.5, cell * 0.08);
-      g.roundRect(x + 2, y + 2, cell - gap - 4, cell - gap - 4, Math.max(3, radius - 1));
-      g.stroke();
+      this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.hintFill,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
 
     for (const idx of presented.conflictedCells) {

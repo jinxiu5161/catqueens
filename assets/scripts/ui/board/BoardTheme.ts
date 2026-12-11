@@ -31,9 +31,13 @@ export const BOARD_THEME = {
   catBorder: '#5F8C43',
   crown: '#E8B84A',
   conflict: '#E4572E',
-  /** Hint / selection stroke (brown). */
-  hint: '#966128',
-  highlight: 'rgba(150, 97, 40, 0.18)',
+  /** Hint / action-target stroke (clear terracotta). */
+  hint: '#C44A2F',
+  hintFill: 'rgba(196, 74, 47, 0.22)',
+  /** Teaching-related focus (soft amber). */
+  coachFocus: '#E0A020',
+  coachFocusFill: 'rgba(224, 160, 32, 0.2)',
+  highlight: 'rgba(196, 74, 47, 0.2)',
   text: '#392822',
   textMuted: '#76584A',
   brandText: '#76584A',
