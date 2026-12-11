@@ -14,6 +14,7 @@ import { BOARD_THEME, REGION_COLORS } from './BoardTheme';
 import { hitTestBoard } from './BoardHitTest';
 import { drawCatIcon, drawExcludeIcon } from './CellIcons';
 import { presentConflicts } from './ConflictPresenter';
+import { mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass, property } = _decorator;
 
@@ -38,6 +39,8 @@ export class BoardView extends Component {
   private graphics: Graphics | null = null;
   private pieces: Graphics | null = null;
   private overlay: Graphics | null = null;
+  private catLayer: Node | null = null;
+  private catSprites = new Map<number, Node>();
   private snap: SessionSnapshot | null = null;
   private highlightIndex = -1;
   private pendingTapIndex = -1;
@@ -63,6 +66,12 @@ export class BoardView extends Component {
     pNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
     this.pieces = pNode.addComponent(Graphics);
     this.node.addChild(pNode);
+
+    const cNode = new Node('CatSprites');
+    cNode.layer = this.node.layer;
+    cNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
+    this.catLayer = cNode;
+    this.node.addChild(cNode);
 
     const oNode = new Node('BoardOverlay');
     oNode.layer = this.node.layer;
@@ -152,58 +161,37 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
+    // Generous gutters like the Figma candy board
+    const gap = Math.max(4, cell * 0.09);
+    const radius = Math.max(4, cell * 0.12);
 
     g.fillColor = hexColor(BOARD_THEME.boardFrame);
-    g.rect(origin - 8, origin - 8, this.boardSizePx + 16, this.boardSizePx + 16);
+    g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
     g.fill();
+    g.strokeColor = hexColor(BOARD_THEME.panelStroke);
+    g.lineWidth = 3;
+    g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
+    g.stroke();
 
+    const { board } = this.snap;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
         const region = level.regions[idx] ?? 0;
+        const x = origin + c * cell + gap / 2;
+        const y = origin + (size - 1 - r) * cell + gap / 2;
+        const w = cell - gap;
+        const h = cell - gap;
+        // Keep region color under the cat (no green fill); hint stroke is separate.
+        void board;
         g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.rect(x, y, cell, cell);
+        g.roundRect(x, y, w, h, radius);
         g.fill();
-
-        g.strokeColor = hexColor(BOARD_THEME.gridLine);
-        g.lineWidth = 1;
-        if (region % 3 === 1) {
-          g.moveTo(x + 6, y + 6);
-          g.lineTo(x + cell - 6, y + cell - 6);
-          g.stroke();
-        } else if (region % 3 === 2) {
-          g.moveTo(x + cell - 6, y + 6);
-          g.lineTo(x + 6, y + cell - 6);
-          g.stroke();
-        }
-      }
-    }
-
-    g.strokeColor = hexColor('#1B2A24');
-    g.lineWidth = 3;
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        const idx = r * size + c;
-        const region = level.regions[idx]!;
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        if (c + 1 >= size || level.regions[idx + 1] !== region) {
-          g.moveTo(x + cell, y);
-          g.lineTo(x + cell, y + cell);
-          g.stroke();
-        }
-        if (r + 1 >= size || level.regions[idx + size] !== region) {
-          g.moveTo(x, y);
-          g.lineTo(x + cell, y);
-          g.stroke();
-        }
       }
     }
   }
 
-  /** Cat icon + exclude icon (same visual weight). */
+  /** Cat sprites + exclude marks. Placed-cat cells have no border. */
   private redrawPieces(): void {
     if (!this.pieces || !this.snap) return;
     const g = this.pieces;
@@ -212,6 +200,8 @@ export class BoardView extends Component {
     const size = level.size;
     const cell = this.boardSizePx / size;
     const origin = -this.boardSizePx / 2;
+    const catSize = Math.max(28, cell * 0.78);
+    const live = new Set<number>();
 
     for (let i = 0; i < size * size; i++) {
       const state = board[i];
@@ -220,9 +210,71 @@ export class BoardView extends Component {
       const c = colOf(i, size);
       const cx = origin + c * cell + cell / 2;
       const cy = origin + (size - 1 - r) * cell + cell / 2;
-      if (state === 'CAT') drawCatIcon(g, cx, cy, cell);
-      else drawExcludeIcon(g, cx, cy, cell);
+      if (state === 'CAT') {
+        live.add(i);
+        this.ensureCatSprite(i, cx, cy, catSize);
+      } else {
+        drawExcludeIcon(g, cx, cy, cell);
+      }
     }
+
+    for (const [idx, node] of this.catSprites) {
+      if (!live.has(idx)) {
+        node.destroy();
+        this.catSprites.delete(idx);
+      }
+    }
+
+    // Graphics fallback only when the slice failed to load (node deactivated).
+    for (const idx of live) {
+      const spr = this.catSprites.get(idx);
+      if (spr?.active) continue;
+      const r = rowOf(idx, size);
+      const c = colOf(idx, size);
+      const cx = origin + c * cell + cell / 2;
+      const cy = origin + (size - 1 - r) * cell + cell / 2;
+      drawCatIcon(g, cx, cy, cell);
+    }
+  }
+
+  private ensureCatSprite(index: number, x: number, y: number, size: number): void {
+    if (!this.catLayer) return;
+    let n = this.catSprites.get(index);
+    if (!n || !n.isValid) {
+      n = mountUiSlice(this.catLayer, 'placeCat', x, y, size, `cat-${index}`);
+      this.catSprites.set(index, n);
+    } else {
+      n.setPosition(x, y, 0);
+      const ui = n.getComponent(UITransform);
+      if (ui) ui.setContentSize(size, size);
+      n.active = true;
+    }
+  }
+
+  private strokeCell(
+    g: Graphics,
+    index: number,
+    size: number,
+    cell: number,
+    origin: number,
+    gap: number,
+    radius: number,
+    style: { fill: string; stroke: string; lineWidth: number },
+  ): void {
+    const r = rowOf(index, size);
+    const c = colOf(index, size);
+    const x = origin + c * cell + gap / 2;
+    const y = origin + (size - 1 - r) * cell + gap / 2;
+    const w = cell - gap;
+    const h = cell - gap;
+    const inset = Math.max(2, style.lineWidth * 0.35);
+    g.fillColor = hexColor(style.fill);
+    g.roundRect(x, y, w, h, radius);
+    g.fill();
+    g.strokeColor = hexColor(style.stroke);
+    g.lineWidth = style.lineWidth;
+    g.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(2, radius - 1));
+    g.stroke();
   }
 
   private redrawOverlay(): void {
@@ -235,91 +287,56 @@ export class BoardView extends Component {
     const origin = -this.boardSizePx / 2;
     const presented = presentConflicts(validation);
 
-    if (this.coachFocus.size > 0) {
-      // Dim non-focus cells (HUD dim is drawn separately by TechniqueGuidePanel).
-      g.fillColor = hexColor('rgba(8,12,10,0.72)');
-      for (let i = 0; i < size * size; i++) {
-        if (this.coachFocus.has(i)) continue;
-        const r = rowOf(i, size);
-        const c = colOf(i, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.rect(x, y, cell, cell);
-        g.fill();
-      }
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(3, cell * 0.12);
+    const strokeW = Math.max(5.5, cell * 0.12);
 
-      // Soft gold wash across the whole focus band (reference yellow glow).
+    // Coach: only teaching-related + actionable cells (no full-board dim).
+    if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {
       for (const idx of this.coachFocus) {
-        const r = rowOf(idx, size);
-        const c = colOf(idx, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.fillColor = hexColor('rgba(244,211,94,0.28)');
-        g.rect(x, y, cell, cell);
-        g.fill();
-        g.strokeColor = hexColor('rgba(244,211,94,0.85)');
-        g.lineWidth = 3;
-        g.rect(x + 2, y + 2, cell - 4, cell - 4);
-        g.stroke();
+        if (this.coachTargets.has(idx)) continue;
+        this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+          fill: BOARD_THEME.coachFocusFill,
+          stroke: BOARD_THEME.coachFocus,
+          lineWidth: Math.max(4, cell * 0.09),
+        });
       }
-
-      // Stronger coral/pink rim on cells the player must exclude.
       for (const idx of this.coachTargets) {
-        const r = rowOf(idx, size);
-        const c = colOf(idx, size);
-        const x = origin + c * cell;
-        const y = origin + (size - 1 - r) * cell;
-        g.fillColor = hexColor('rgba(232,120,140,0.28)');
-        g.rect(x + 4, y + 4, cell - 8, cell - 8);
-        g.fill();
-        g.strokeColor = hexColor('#E8899A');
-        g.lineWidth = 4;
-        g.rect(x + 4, y + 4, cell - 8, cell - 8);
-        g.stroke();
+        this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+          fill: BOARD_THEME.hintFill,
+          stroke: BOARD_THEME.hint,
+          lineWidth: strokeW,
+        });
       }
-
       if (this.coachPointer >= 0) {
         this.drawCoachHand(g, this.coachPointer, size, cell, origin);
       }
     }
 
+    // Long-press: only the pressed cell (not whole row/col/region).
     if (this.highlightIndex >= 0) {
-      const hr = rowOf(this.highlightIndex, size);
-      const hc = colOf(this.highlightIndex, size);
-      const regionId = level.regions[this.highlightIndex]!;
-      g.fillColor = hexColor(BOARD_THEME.highlight);
-      for (let i = 0; i < size * size; i++) {
-        const r = rowOf(i, size);
-        const c = colOf(i, size);
-        if (r === hr || c === hc || level.regions[i] === regionId) {
-          const x = origin + c * cell;
-          const y = origin + (size - 1 - r) * cell;
-          g.rect(x, y, cell, cell);
-          g.fill();
-        }
-      }
+      this.strokeCell(g, this.highlightIndex, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.highlight,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
 
     if (this.pendingTapIndex >= 0) {
-      const r = rowOf(this.pendingTapIndex, size);
-      const c = colOf(this.pendingTapIndex, size);
-      const x = origin + c * cell;
-      const y = origin + (size - 1 - r) * cell;
-      g.strokeColor = hexColor(BOARD_THEME.accent);
-      g.lineWidth = 2;
-      g.rect(x + 6, y + 6, cell - 12, cell - 12);
-      g.stroke();
+      this.strokeCell(g, this.pendingTapIndex, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.hintFill,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
 
+    // Hint ticket: only targetCells — thick terracotta ring + soft fill.
     for (const idx of this.hintCells) {
-      const r = rowOf(idx, size);
-      const c = colOf(idx, size);
-      const x = origin + c * cell;
-      const y = origin + (size - 1 - r) * cell;
-      g.strokeColor = hexColor(BOARD_THEME.hint);
-      g.lineWidth = 4;
-      g.rect(x + 4, y + 4, cell - 8, cell - 8);
-      g.stroke();
+      this.strokeCell(g, idx, size, cell, origin, gap, radius, {
+        fill: BOARD_THEME.hintFill,
+        stroke: BOARD_THEME.hint,
+        lineWidth: strokeW,
+      });
     }
 
     for (const idx of presented.conflictedCells) {

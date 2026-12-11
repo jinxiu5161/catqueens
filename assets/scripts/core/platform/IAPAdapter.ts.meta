@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "55b463bd-fbb3-5d5f-8f16-5ff6ce337ddd",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/platform/IAPAdapter.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

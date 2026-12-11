@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Node, UITransform, view } from 'cc';
+import { _decorator, Color, Component, Graphics, Node, UITransform, view } from 'cc';
 import { LevelRepository } from '../core/level/LevelRepository';
 import { BoardInputController } from '../core/input/BoardInputController';
 import { i18n } from '../core/localization/I18n';
@@ -6,6 +6,7 @@ import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
 import { BoardView } from '../ui/board/BoardView';
 import { BOARD_THEME } from '../ui/board/BoardTheme';
+import { GAME_UI } from '../ui/GameLayout';
 import { GameHUD } from '../ui/hud/GameHUD';
 import { ActionBar } from '../ui/panels/ActionBar';
 import { FailRevivePanel } from '../ui/panels/FailRevivePanel';
@@ -125,24 +126,13 @@ export class GameController extends Component {
     });
 
     this.actionBar.setHandlers({
-      onUndo: () => {
-        if (this.coach) return;
-        this.message = '';
-        this.session.undo();
-      },
-      onRedo: () => {
-        if (this.coach) return;
-        this.session.redo();
+      onHome: () => {
+        if (this.coach) this.clearCoach();
+        SceneRouter.load('MainMenu');
       },
       onHint: () => {
         if (this.coach) return;
         this.handleHint();
-      },
-      onClear: () => {
-        if (this.coach) return;
-        this.message = '';
-        this.boardView.setHintCells([]);
-        this.session.clearBoard();
       },
       onNext: () => {
         if (this.coach) return;
@@ -155,6 +145,21 @@ export class GameController extends Component {
         this.actionBar.setApplyVisible(false);
         this.message = '';
         this.onSession(snap);
+      },
+      onUndo: () => {
+        if (this.coach) return;
+        this.message = '';
+        this.session.undo();
+      },
+      onRedo: () => {
+        if (this.coach) return;
+        this.session.redo();
+      },
+      onClear: () => {
+        if (this.coach) return;
+        this.message = '';
+        this.boardView.setHintCells([]);
+        this.session.clearBoard();
       },
     });
 
@@ -374,6 +379,7 @@ export class GameController extends Component {
     else if (snap.validation.conflicts[0]) msg = i18n.t(snap.validation.conflicts[0].messageKey);
     this.message = msg;
     this.hud.render(snap, msg);
+    this.actionBar.setTicketCount(snap.tickets);
     this.failPanel.render(snap);
     if (this.coach) this.refreshCoachSpotlight();
   }
@@ -387,27 +393,43 @@ export class GameController extends Component {
     const bg = new Node('Background');
     bg.layer = root.layer;
     bg.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    const bgG = bg.addComponent(Graphics);
+    const cream = new Color();
+    cream.fromHEX(BOARD_THEME.background);
+    bgG.fillColor = cream;
+    bgG.rect(-visible.width / 2, -visible.height / 2, visible.width, visible.height);
+    bgG.fill();
     root.addChild(bg);
-    void BOARD_THEME;
     void Color;
-
-    const boardNode = new Node('Board');
-    boardNode.layer = root.layer;
-    boardNode.setPosition(0, 40, 0);
-    this.boardView = boardNode.addComponent(BoardView);
-    const side = Math.min(visible.width * 0.9, visible.height * 0.55, 980);
-    this.boardView.boardSizePx = side;
-    root.addChild(boardNode);
 
     const hudNode = new Node('HUD');
     hudNode.layer = root.layer;
     this.hud = hudNode.addComponent(GameHUD);
     root.addChild(hudNode);
 
+    const boardNode = new Node('Board');
+    boardNode.layer = root.layer;
+    // Fit board between progress and footer; keep width = content column when possible.
+    const boardTop = GAME_UI.progressY - 16 - GAME_UI.boardGapBelowProgress;
+    const bottomSafe = 40;
+    const footerH = GAME_UI.footerStackH;
+    const boardBottomMax =
+      -visible.height / 2 + bottomSafe + footerH + GAME_UI.footerGapBelowBoard;
+    const maxSide = Math.max(480, boardTop - boardBottomMax);
+    const side = Math.min(GAME_UI.contentW, maxSide, Math.max(560, visible.width - 80));
+    const boardY = boardTop - side / 2;
+    boardNode.setPosition(0, boardY, 0);
+    this.boardView = boardNode.addComponent(BoardView);
+    this.boardView.boardSizePx = side;
+    root.addChild(boardNode);
+
     const barNode = new Node('ActionBar');
     barNode.layer = root.layer;
     this.actionBar = barNode.addComponent(ActionBar);
     root.addChild(barNode);
+    const boardBottom = boardY - side / 2;
+    const footerY = boardBottom - GAME_UI.footerGapBelowBoard - footerH / 2;
+    this.actionBar.setBarY(footerY);
 
     const failNode = new Node('FailRevive');
     failNode.layer = root.layer;

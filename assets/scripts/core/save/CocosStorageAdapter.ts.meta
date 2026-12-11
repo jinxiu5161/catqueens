@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "db4ce5ee-e3a7-554e-a77b-2d9cb48acc75",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/save/CocosStorageAdapter.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

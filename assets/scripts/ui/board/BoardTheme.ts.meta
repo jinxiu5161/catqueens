@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "2b44243c-f2fc-547d-97fe-c6c57f52a59a",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/board/BoardTheme.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

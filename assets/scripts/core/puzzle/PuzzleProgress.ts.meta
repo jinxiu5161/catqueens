@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "e986120b-523b-5860-bb1e-fd05f6596da9",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/puzzle/PuzzleProgress.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

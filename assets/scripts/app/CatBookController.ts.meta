@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "c0a72201-b001-4a11-8c01-000000000004",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/app/CatBookController.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}
