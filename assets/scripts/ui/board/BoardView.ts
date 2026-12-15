@@ -45,7 +45,6 @@ export class BoardView extends Component {
   private catSprites = new Map<number, Node>();
   private snap: SessionSnapshot | null = null;
   private highlightIndex = -1;
-  private pendingTapIndex = -1;
   private hintCells = new Set<number>();
   private coachFocus = new Set<number>();
   private coachTargets = new Set<number>();
@@ -123,9 +122,9 @@ export class BoardView extends Component {
     this.redrawOverlay();
   }
 
-  setPendingTap(index: number | null): void {
-    this.pendingTapIndex = index == null ? -1 : index;
-    this.redrawOverlay();
+  /** Kept for input wiring; tap feedback is scale-only (no pending outline). */
+  setPendingTap(_index: number | null): void {
+    /* no visual */
   }
 
   /**
@@ -331,14 +330,6 @@ export class BoardView extends Component {
       });
     }
 
-    if (this.pendingTapIndex >= 0) {
-      this.strokeCell(g, this.pendingTapIndex, size, cell, origin, gap, radius, {
-        fill: BOARD_THEME.hintFill,
-        stroke: BOARD_THEME.hint,
-        lineWidth: strokeW,
-      });
-    }
-
     // Hint ticket: only targetCells — thick terracotta ring + soft fill.
     for (const idx of this.hintCells) {
       this.strokeCell(g, idx, size, cell, origin, gap, radius, {
@@ -477,11 +468,7 @@ export class BoardView extends Component {
     this.tapFxGfx.fillColor = hexColor(fill);
     this.tapFxGfx.roundRect(-w / 2, -w / 2, w, w, radius);
     this.tapFxGfx.fill();
-    // Soft white flash rim so bounce reads on pastel tiles.
-    this.tapFxGfx.strokeColor = new Color(255, 255, 255, 140);
-    this.tapFxGfx.lineWidth = 2;
-    this.tapFxGfx.roundRect(-w / 2 + 1, -w / 2 + 1, w - 2, w - 2, Math.max(2, radius - 1));
-    this.tapFxGfx.stroke();
+    // Scale-only feedback — no temporary stroke/outline on click.
     this.tapFx.active = true;
 
     tween(this.tapFx)
