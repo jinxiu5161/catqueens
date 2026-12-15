@@ -53,6 +53,8 @@ export class BoardView extends Component {
   private onPointer: BoardCellHandler | null = null;
   private tapFx: Node | null = null;
   private tapFxGfx: Graphics | null = null;
+  /** While >= 0, hide the underlay candy so the scale bounce reads clearly. */
+  private tapBounceIndex = -1;
 
   onLoad(): void {
     const ui = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
@@ -188,6 +190,7 @@ export class BoardView extends Component {
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
+        if (idx === this.tapBounceIndex) continue; // tapFx is the visible candy
         const region = level.regions[idx] ?? 0;
         const x = origin + c * cell + gap / 2;
         const y = origin + (size - 1 - r) * cell + gap / 2;
@@ -215,6 +218,7 @@ export class BoardView extends Component {
     const live = new Set<number>();
 
     for (let i = 0; i < size * size; i++) {
+      if (i === this.tapBounceIndex) continue; // rides on tapFx during bounce
       const state = board[i];
       if (state !== 'CAT' && state !== 'EXCLUDED') continue;
       const r = rowOf(i, size);
@@ -441,7 +445,8 @@ export class BoardView extends Component {
   }
 
   /**
-   * ~0.2s elastic shrink → spring back on the tapped candy cell.
+   * ~0.2s elastic shrink → overshoot → settle. No stroke flash.
+   * Hides the underlay candy so the scale delta is obvious.
    */
   playTapBounce(index: number): void {
     if (!this.snap || !this.tapFx || !this.tapFxGfx) return;
@@ -458,8 +463,13 @@ export class BoardView extends Component {
     const cy = origin + (size - 1 - r) * cell + cell / 2;
     const region = this.snap.level.regions[index] ?? 0;
     const fill = REGION_COLORS[region % REGION_COLORS.length]!;
+    const state = this.snap.board[index];
 
     Tween.stopAllByTarget(this.tapFx);
+    this.tapBounceIndex = index;
+    this.redrawBoard();
+    this.redrawPieces();
+
     const ui = this.tapFx.getComponent(UITransform)!;
     ui.setContentSize(w, w);
     this.tapFx.setPosition(cx, cy, 0);
@@ -468,14 +478,23 @@ export class BoardView extends Component {
     this.tapFxGfx.fillColor = hexColor(fill);
     this.tapFxGfx.roundRect(-w / 2, -w / 2, w, w, radius);
     this.tapFxGfx.fill();
-    // Scale-only feedback — no temporary stroke/outline on click.
+    if (state === 'CAT') {
+      drawCatIcon(this.tapFxGfx, 0, 0, cell);
+    } else if (state === 'EXCLUDED') {
+      drawExcludeIcon(this.tapFxGfx, 0, 0, cell);
+    }
     this.tapFx.active = true;
 
+    // Punchier shrink + clear overshoot, still ~0.2s total.
     tween(this.tapFx)
-      .to(0.07, { scale: new Vec3(0.86, 0.86, 1) }, { easing: 'quadOut' })
-      .to(0.13, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
+      .to(0.055, { scale: new Vec3(0.68, 0.68, 1) }, { easing: 'quadOut' })
+      .to(0.095, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'quadOut' })
+      .to(0.05, { scale: new Vec3(1, 1, 1) }, { easing: 'quadInOut' })
       .call(() => {
+        this.tapBounceIndex = -1;
         if (this.tapFx) this.tapFx.active = false;
+        this.redrawBoard();
+        this.redrawPieces();
       })
       .start();
   }
