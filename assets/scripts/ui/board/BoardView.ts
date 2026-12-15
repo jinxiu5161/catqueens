@@ -5,8 +5,10 @@ import {
   EventTouch,
   Graphics,
   Node,
+  Tween,
   UITransform,
   Vec3,
+  tween,
 } from 'cc';
 import type { SessionSnapshot } from '../../app/GameSession';
 import { colOf, rowOf } from '../../core/puzzle/PuzzleTypes';
@@ -50,6 +52,8 @@ export class BoardView extends Component {
   private coachPointer = -1;
   private coachPulse = 0;
   private onPointer: BoardCellHandler | null = null;
+  private tapFx: Node | null = null;
+  private tapFxGfx: Graphics | null = null;
 
   onLoad(): void {
     const ui = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
@@ -78,6 +82,14 @@ export class BoardView extends Component {
     oNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
     this.overlay = oNode.addComponent(Graphics);
     this.node.addChild(oNode);
+
+    const fx = new Node('TapFx');
+    fx.layer = this.node.layer;
+    fx.addComponent(UITransform).setContentSize(100, 100);
+    this.tapFxGfx = fx.addComponent(Graphics);
+    fx.active = false;
+    this.tapFx = fx;
+    this.node.addChild(fx);
 
     this.node.on(Node.EventType.TOUCH_START, this.onTouchStart, this);
     this.node.on(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
@@ -293,8 +305,8 @@ export class BoardView extends Component {
     const gap = Math.max(4, cell * 0.09);
     const radius = Math.max(3, cell * 0.12);
     const strokeW = Math.max(5.5, cell * 0.12);
-    /** Teaching tip ring — fixed 3px. */
-    const coachStrokeW = 3;
+    /** Teaching tip ring — fixed 4px. */
+    const coachStrokeW = 4;
 
     // Coach rings/hand only — black veil is TechniqueGuidePanel (not tile tint).
     if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {
@@ -435,6 +447,50 @@ export class BoardView extends Component {
       });
     }
     return out;
+  }
+
+  /**
+   * ~0.2s elastic shrink → spring back on the tapped candy cell.
+   */
+  playTapBounce(index: number): void {
+    if (!this.snap || !this.tapFx || !this.tapFxGfx) return;
+    const size = this.snap.level.size;
+    if (index < 0 || index >= size * size) return;
+    const cell = this.boardSizePx / size;
+    const gap = Math.max(4, cell * 0.09);
+    const radius = Math.max(3, cell * 0.12);
+    const origin = -this.boardSizePx / 2;
+    const r = rowOf(index, size);
+    const c = colOf(index, size);
+    const w = cell - gap;
+    const cx = origin + c * cell + cell / 2;
+    const cy = origin + (size - 1 - r) * cell + cell / 2;
+    const region = this.snap.level.regions[index] ?? 0;
+    const fill = REGION_COLORS[region % REGION_COLORS.length]!;
+
+    Tween.stopAllByTarget(this.tapFx);
+    const ui = this.tapFx.getComponent(UITransform)!;
+    ui.setContentSize(w, w);
+    this.tapFx.setPosition(cx, cy, 0);
+    this.tapFx.setScale(1, 1, 1);
+    this.tapFxGfx.clear();
+    this.tapFxGfx.fillColor = hexColor(fill);
+    this.tapFxGfx.roundRect(-w / 2, -w / 2, w, w, radius);
+    this.tapFxGfx.fill();
+    // Soft white flash rim so bounce reads on pastel tiles.
+    this.tapFxGfx.strokeColor = new Color(255, 255, 255, 140);
+    this.tapFxGfx.lineWidth = 2;
+    this.tapFxGfx.roundRect(-w / 2 + 1, -w / 2 + 1, w - 2, w - 2, Math.max(2, radius - 1));
+    this.tapFxGfx.stroke();
+    this.tapFx.active = true;
+
+    tween(this.tapFx)
+      .to(0.07, { scale: new Vec3(0.86, 0.86, 1) }, { easing: 'quadOut' })
+      .to(0.13, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
+      .call(() => {
+        if (this.tapFx) this.tapFx.active = false;
+      })
+      .start();
   }
 
   private localFromTouch(e: EventTouch): { x: number; y: number } {

@@ -254,7 +254,50 @@ export class TechniqueGuidePanel extends Component {
         g.fill();
         g.rect(slotX + cell - margin, slotY + margin, margin, cell - gap);
         g.fill();
+        // Square corners outside the candy roundRect stay under the veil
+        // so the unmasked hole matches the cell's rounded corners.
+        const tileX = slotX + margin;
+        const tileY = slotY + margin;
+        const tileW = cell - gap;
+        const tileH = cell - gap;
+        const rad = Math.min(Math.max(3, cell * 0.12), tileW / 2, tileH / 2);
+        this.fillRoundRectCornerEars(g, tileX, tileY, tileW, tileH, rad);
       }
     }
+  }
+
+  /** Black-fill the four square corner ears outside a rounded rect. */
+  private fillRoundRectCornerEars(
+    g: Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+  ): void {
+    // bottom-left (through square corner)
+    g.moveTo(x, y);
+    g.lineTo(x + r, y);
+    g.arc(x + r, y + r, r, -Math.PI / 2, Math.PI, false);
+    g.close();
+    g.fill();
+    // bottom-right
+    g.moveTo(x + w, y);
+    g.lineTo(x + w, y + r);
+    g.arc(x + w - r, y + r, r, 0, -Math.PI / 2, false);
+    g.close();
+    g.fill();
+    // top-right
+    g.moveTo(x + w, y + h);
+    g.lineTo(x + w - r, y + h);
+    g.arc(x + w - r, y + h - r, r, Math.PI / 2, 0, false);
+    g.close();
+    g.fill();
+    // top-left
+    g.moveTo(x, y + h);
+    g.lineTo(x, y + h - r);
+    g.arc(x + r, y + h - r, r, Math.PI, Math.PI / 2, false);
+    g.close();
+    g.fill();
   }
 }

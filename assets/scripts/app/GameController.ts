@@ -70,6 +70,7 @@ export class GameController extends Component {
       hitTest: (x, y) => this.boardView.hitTest(x, y),
       onTap: (i) => {
         if (!this.session.canAcceptInput()) return;
+        this.boardView.playTapBounce(i);
         if (this.coach) {
           this.handleCoachTap(i);
           return;
@@ -80,6 +81,7 @@ export class GameController extends Component {
       },
       onDoubleTap: (i) => {
         if (!this.session.canAcceptInput()) return;
+        this.boardView.playTapBounce(i);
         if (this.coach) {
           this.handleCoachDoubleTap(i);
           return;
