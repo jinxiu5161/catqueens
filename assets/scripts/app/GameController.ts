@@ -260,7 +260,8 @@ export class GameController extends Component {
     }
 
     this.coach = { guideKey, steps, stepIndex: 0, done: new Set() };
-    this.techniqueGuide.setBoardFrame(this.boardView.getBoardFrameInParent());
+    const frame = this.boardView.getBoardFrameInParent();
+    this.techniqueGuide.setBoardFrame(frame, this.session.getSnapshot().level.size);
     this.techniqueGuide.show(steps[0]!);
     this.refreshCoachSpotlight();
   }
@@ -293,10 +294,16 @@ export class GameController extends Component {
     const step = this.currentCoachStep();
     if (!this.coach || !step) {
       this.boardView.setCoachSpotlight(null);
+      this.techniqueGuide.setSpotlightHoles([]);
       return;
     }
     const { done } = this.coach;
     const pending = step.targetCells.filter((i) => !done.has(i));
+    // Hole-cut mask: teaching-related focus + actionable targets stay bright.
+    const holeIdx = [...new Set([...step.focusCells, ...step.targetCells])];
+    const frame = this.boardView.getBoardFrameInParent();
+    this.techniqueGuide.setBoardFrame(frame, this.session.getSnapshot().level.size);
+    this.techniqueGuide.setSpotlightHoles(this.boardView.getCellFramesInParent(holeIdx));
     this.boardView.setCoachSpotlight({
       focus: step.focusCells,
       targets: pending,

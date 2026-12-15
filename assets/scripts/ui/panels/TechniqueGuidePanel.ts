@@ -14,6 +14,15 @@ import { REGION_COLORS } from '../board/BoardTheme';
 
 const { ccclass } = _decorator;
 
+export type CoachHoleRect = {
+  /** Bottom-left in TechniqueGuide / Game root space. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+};
+
 function hex(c: string): Color {
   const out = new Color();
   out.fromHEX(c);
@@ -21,8 +30,9 @@ function hex(c: string): Color {
 }
 
 /**
- * Reference-style coach chrome: screen dim (HUD/actions), speech bubble with
- * one or more region color chips. Board spotlight / hand live on BoardView.
+ * Reference-style coach chrome: full-screen dark mask with hole-cuts for
+ * spotlight cells; white tip bubble stays on top (unmasked). Board hand /
+ * target rings stay on BoardView and show through the holes.
  */
 @ccclass('TechniqueGuidePanel')
 export class TechniqueGuidePanel extends Component {
@@ -32,6 +42,8 @@ export class TechniqueGuidePanel extends Component {
   private chipHost: Node | null = null;
   private bodyLabel: Label | null = null;
   private boardFrame: { x: number; y: number; size: number } = { x: 0, y: 40, size: 900 };
+  private holes: CoachHoleRect[] = [];
+  private gridSize = 8;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -43,6 +55,7 @@ export class TechniqueGuidePanel extends Component {
     const dimNode = new Node('ScreenDim');
     dimNode.layer = this.node.layer;
     dimNode.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    // Visual mask only — board taps still reach BoardView; coach filters to targets.
     this.dimGfx = dimNode.addComponent(Graphics);
     this.root.addChild(dimNode);
 
@@ -93,8 +106,15 @@ export class TechniqueGuidePanel extends Component {
     this.root.active = false;
   }
 
-  setBoardFrame(frame: { x: number; y: number; size: number }): void {
+  setBoardFrame(frame: { x: number; y: number; size: number }, gridSize = 8): void {
     this.boardFrame = frame;
+    this.gridSize = Math.max(1, gridSize);
+    if (this.root?.active) this.redrawDim();
+  }
+
+  /** Hole-cut cells in root space (focus + targets). Empty = dim whole board. */
+  setSpotlightHoles(holes: CoachHoleRect[]): void {
+    this.holes = holes;
     if (this.root?.active) this.redrawDim();
   }
 
@@ -129,7 +149,6 @@ export class TechniqueGuidePanel extends Component {
       this.chipHost!.addChild(chip);
     });
 
-    // Shift body text when multiple chips need width on the left.
     const textNode = this.bodyLabel.node;
     if (ids.length >= 2) {
       textNode.setPosition(50, 4, 0);
@@ -149,6 +168,7 @@ export class TechniqueGuidePanel extends Component {
   }
 
   hide(): void {
+    this.holes = [];
     if (this.root) this.root.active = false;
   }
 
@@ -156,12 +176,17 @@ export class TechniqueGuidePanel extends Component {
     return !!this.root?.active;
   }
 
+  /**
+   * Full-screen dim with the same opacity everywhere. Spotlight cells are
+   * skipped (holes); the tip bubble sits above the dim node so it stays bright.
+   */
   private redrawDim(): void {
     if (!this.dimGfx) return;
     const visible = view.getVisibleSize();
     const g = this.dimGfx;
     g.clear();
-    g.fillColor = new Color(0, 0, 0, 140);
+    // Match reference: one dark veil over HUD + non-spotlight board cells.
+    g.fillColor = new Color(20, 14, 10, 168);
 
     const halfW = visible.width / 2;
     const halfH = visible.height / 2;
@@ -171,6 +196,7 @@ export class TechniqueGuidePanel extends Component {
     const bottom = y - size / 2;
     const top = y + size / 2;
 
+    // Outside the board — full veil (HUD, footer, margins).
     g.rect(-halfW, top, visible.width, halfH - top);
     g.fill();
     g.rect(-halfW, -halfH, visible.width, bottom + halfH);
@@ -182,6 +208,30 @@ export class TechniqueGuidePanel extends Component {
     if (right < halfW) {
       g.rect(right, bottom, halfW - right, size);
       g.fill();
+    }
+
+    // Inside the board — dim every cell that is not a spotlight hole.
+    const n = this.gridSize;
+    const cell = size / n;
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(3, cell * 0.12);
+    const holeSet = new Set(
+      this.holes.map((h) => `${Math.round(h.x)}:${Math.round(h.y)}`),
+    );
+
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cx = left + c * cell + gap / 2;
+        const cy = bottom + (n - 1 - r) * cell + gap / 2;
+        const key = `${Math.round(cx)}:${Math.round(cy)}`;
+        if (holeSet.has(key)) continue;
+        // Also accept holes matched by overlap (float drift).
+        if (this.holes.some((h) => Math.abs(h.x - cx) < 2 && Math.abs(h.y - cy) < 2)) {
+          continue;
+        }
+        g.roundRect(cx, cy, cell - gap, cell - gap, radius);
+        g.fill();
+      }
     }
   }
 }

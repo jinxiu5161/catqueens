@@ -407,6 +407,39 @@ export class BoardView extends Component {
     };
   }
 
+  /**
+   * Cell frames in parent/root space (bottom-left of each candy tile).
+   * Used by TechniqueGuidePanel for hole-cut coach masking.
+   */
+  getCellFramesInParent(
+    indices: number[],
+  ): Array<{ x: number; y: number; w: number; h: number; radius: number }> {
+    if (!this.snap) return [];
+    const size = this.snap.level.size;
+    const cell = this.boardSizePx / size;
+    const gap = Math.max(3, cell * 0.07);
+    const radius = Math.max(3, cell * 0.12);
+    const origin = -this.boardSizePx / 2;
+    const bx = this.node.position.x;
+    const by = this.node.position.y;
+    const out: Array<{ x: number; y: number; w: number; h: number; radius: number }> = [];
+    const seen = new Set<number>();
+    for (const i of indices) {
+      if (i < 0 || i >= size * size || seen.has(i)) continue;
+      seen.add(i);
+      const r = rowOf(i, size);
+      const c = colOf(i, size);
+      out.push({
+        x: bx + origin + c * cell + gap / 2,
+        y: by + origin + (size - 1 - r) * cell + gap / 2,
+        w: cell - gap,
+        h: cell - gap,
+        radius,
+      });
+    }
+    return out;
+  }
+
   private localFromTouch(e: EventTouch): { x: number; y: number } {
     const transform = this.node.getComponent(UITransform)!;
     const ui = e.getUILocation();
