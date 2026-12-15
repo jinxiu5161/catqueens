@@ -5,12 +5,15 @@ import { i18n } from '../core/localization/I18n';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
 import { BoardView } from '../ui/board/BoardView';
-import { BOARD_THEME } from '../ui/board/BoardTheme';
+import { BOARD_THEME, REGION_COLORS } from '../ui/board/BoardTheme';
 import { GAME_UI } from '../ui/GameLayout';
 import { GameHUD } from '../ui/hud/GameHUD';
 import { ActionBar } from '../ui/panels/ActionBar';
 import { FailRevivePanel } from '../ui/panels/FailRevivePanel';
-import { TechniqueGuidePanel } from '../ui/panels/TechniqueGuidePanel';
+import {
+  TechniqueGuidePanel,
+  type SpotlightCellView,
+} from '../ui/panels/TechniqueGuidePanel';
 import { coachGuideKeyForLevel } from '../core/level/LevelTechniques';
 import {
   findLevelCoachPlan,
@@ -296,21 +299,32 @@ export class GameController extends Component {
     const step = this.currentCoachStep();
     if (!this.coach || !step) {
       this.boardView.setCoachSpotlight(null);
-      this.techniqueGuide.setSpotlightCellIndices([]);
+      this.techniqueGuide.setSpotlight(null);
       return;
     }
     const { done } = this.coach;
     const pending = step.targetCells.filter((i) => !done.has(i));
-    // Black veil hole-cuts: teaching-related focus + actionable targets stay bright.
+    const pendingSet = new Set(pending);
+    // Bright peek tiles above continuous black veil (no square hole-cuts).
     const holeIdx = [...new Set([...step.focusCells, ...step.targetCells])];
+    const snap = this.session.getSnapshot();
+    const cells: SpotlightCellView[] = holeIdx.map((index) => {
+      const region = snap.level.regions[index] ?? 0;
+      return {
+        index,
+        color: REGION_COLORS[region % REGION_COLORS.length]!,
+        state: snap.board[index] ?? 'EMPTY',
+        isTarget: pendingSet.has(index),
+      };
+    });
     const frame = this.boardView.getBoardFrameInParent();
-    this.techniqueGuide.setBoardFrame(frame, this.session.getSnapshot().level.size);
-    this.techniqueGuide.setSpotlightCellIndices(holeIdx);
-    this.boardView.setCoachSpotlight({
-      focus: step.focusCells,
-      targets: pending,
+    this.techniqueGuide.setBoardFrame(frame, snap.level.size);
+    this.techniqueGuide.setSpotlight({
+      cells,
       pointer: nextCoachPointer(step.targetCells, done),
     });
+    // Stroke + hand live on TechniqueGuidePanel above the veil.
+    this.boardView.setCoachSpotlight(null);
   }
 
   private handleCoachTap(index: number): void {

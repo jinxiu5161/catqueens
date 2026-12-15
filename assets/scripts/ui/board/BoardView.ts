@@ -301,9 +301,9 @@ export class BoardView extends Component {
     const origin = -this.boardSizePx / 2;
     const presented = presentConflicts(validation);
 
-    // Keep gap in sync with redrawBoard so coach holes/strokes match tiles.
+    // Keep gap in sync with redrawBoard so coach strokes match tiles.
     const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(3, cell * 0.12);
+    const radius = Math.max(4, cell * 0.12);
     const strokeW = Math.max(5.5, cell * 0.12);
     /** Teaching tip ring — fixed 4px. */
     const coachStrokeW = 4;
@@ -427,7 +427,7 @@ export class BoardView extends Component {
     const size = this.snap.level.size;
     const cell = this.boardSizePx / size;
     const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(3, cell * 0.12);
+    const radius = Math.max(4, cell * 0.12);
     const origin = -this.boardSizePx / 2;
     const bx = this.node.position.x;
     const by = this.node.position.y;
@@ -458,7 +458,7 @@ export class BoardView extends Component {
     if (index < 0 || index >= size * size) return;
     const cell = this.boardSizePx / size;
     const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(3, cell * 0.12);
+    const radius = Math.max(4, cell * 0.12);
     const origin = -this.boardSizePx / 2;
     const r = rowOf(index, size);
     const c = colOf(index, size);

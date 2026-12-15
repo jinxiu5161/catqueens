@@ -10,12 +10,22 @@ import {
 } from 'cc';
 import { i18n } from '../../core/localization/I18n';
 import type { CoachStep } from '../../core/level/TechniqueCoach';
-import { REGION_COLORS } from '../board/BoardTheme';
+import { BOARD_THEME, REGION_COLORS } from '../board/BoardTheme';
+import { drawCatIcon, drawExcludeIcon } from '../board/CellIcons';
+import { colOf, rowOf } from '../../core/puzzle/PuzzleTypes';
+import { mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass } = _decorator;
 
-/** Pure black veil — same overlay for HUD and non-spotlight board. */
+/** Pure black veil — same overlay for HUD and board chrome. */
 const MASK = new Color(0, 0, 0, 170);
+
+export type SpotlightCellView = {
+  index: number;
+  color: string;
+  state: 'EMPTY' | 'CAT' | 'EXCLUDED';
+  isTarget: boolean;
+};
 
 function hex(c: string): Color {
   const out = new Color();
@@ -24,21 +34,26 @@ function hex(c: string): Color {
 }
 
 /**
- * Coach chrome: one semi-transparent **black** overlay over HUD + board,
- * with rectangular hole-cuts for spotlight cells. Tip bubble sits above the
- * mask (unmasked). Does not recolor tiles — it literally paints a black veil.
+ * Coach chrome: continuous black veil over HUD + **entire** board, then
+ * redraw spotlight candy tiles (exact rounded rects) above the veil so there
+ * are no square holes / white scraps / black corner wedges.
  */
 @ccclass('TechniqueGuidePanel')
 export class TechniqueGuidePanel extends Component {
   private root: Node | null = null;
   private dimGfx: Graphics | null = null;
+  private peekGfx: Graphics | null = null;
+  private chromeGfx: Graphics | null = null;
+  private peekCats: Node | null = null;
+  private catSprites = new Map<number, Node>();
   private bubble: Node | null = null;
   private chipHost: Node | null = null;
   private bodyLabel: Label | null = null;
   private boardFrame: { x: number; y: number; size: number } = { x: 0, y: 40, size: 900 };
-  /** Cell indices that stay unmasked (focus ∪ targets). */
-  private holeIndices = new Set<number>();
   private gridSize = 8;
+  private spotlight: SpotlightCellView[] = [];
+  private pointerIndex = -1;
+  private pulse = 0;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -52,6 +67,26 @@ export class TechniqueGuidePanel extends Component {
     dimNode.addComponent(UITransform).setContentSize(visible.width, visible.height);
     this.dimGfx = dimNode.addComponent(Graphics);
     this.root.addChild(dimNode);
+
+    // Bright rounded tiles above the black veil (exact candy rounded rects).
+    const peekNode = new Node('SpotlightPeek');
+    peekNode.layer = this.node.layer;
+    peekNode.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    this.peekGfx = peekNode.addComponent(Graphics);
+    this.root.addChild(peekNode);
+
+    const peekCats = new Node('SpotlightCats');
+    peekCats.layer = this.node.layer;
+    peekCats.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    this.root.addChild(peekCats);
+    this.peekCats = peekCats;
+
+    // Tip stroke + hand above cat sprites.
+    const chromeNode = new Node('SpotlightChrome');
+    chromeNode.layer = this.node.layer;
+    chromeNode.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    this.chromeGfx = chromeNode.addComponent(Graphics);
+    this.root.addChild(chromeNode);
 
     this.bubble = new Node('Bubble');
     this.bubble.layer = this.node.layer;
@@ -100,30 +135,52 @@ export class TechniqueGuidePanel extends Component {
     this.root.active = false;
   }
 
+  update(dt: number): void {
+    if (!this.root?.active || this.pointerIndex < 0) return;
+    this.pulse = (this.pulse + dt) % 1.2;
+    this.redrawPeek();
+  }
+
   setBoardFrame(frame: { x: number; y: number; size: number }, gridSize = 8): void {
     this.boardFrame = frame;
     this.gridSize = Math.max(1, gridSize);
-    if (this.root?.active) this.redrawDim();
-  }
-
-  /**
-   * Hole-cut cell indices (teaching-related + actionable). Empty = veil whole board.
-   * @deprecated Prefer setSpotlightCellIndices — kept name for GameController call site.
-   */
-  setSpotlightHoles(
-    holes: Array<{ x: number; y: number; w: number; h: number; radius: number }> | number[],
-  ): void {
-    if (holes.length > 0 && typeof holes[0] === 'number') {
-      this.setSpotlightCellIndices(holes as number[]);
-      return;
+    if (this.root?.active) {
+      this.redrawDim();
+      this.redrawPeek();
     }
-    // Legacy rects ignored for mask geometry — indices must be set via setSpotlightCellIndices.
-    if (this.root?.active) this.redrawDim();
   }
 
+  /** @deprecated use setSpotlight */
+  setSpotlightHoles(_holes: unknown): void {
+    /* no-op — legacy API */
+  }
+
+  /** @deprecated use setSpotlight */
   setSpotlightCellIndices(indices: number[]): void {
-    this.holeIndices = new Set(indices.filter((i) => i >= 0));
-    if (this.root?.active) this.redrawDim();
+    this.spotlight = indices.map((index) => ({
+      index,
+      color: REGION_COLORS[0]!,
+      state: 'EMPTY' as const,
+      isTarget: false,
+    }));
+    if (this.root?.active) {
+      this.redrawDim();
+      this.redrawPeek();
+    }
+  }
+
+  setSpotlight(opts: { cells: SpotlightCellView[]; pointer: number } | null): void {
+    if (!opts) {
+      this.spotlight = [];
+      this.pointerIndex = -1;
+    } else {
+      this.spotlight = opts.cells;
+      this.pointerIndex = opts.pointer;
+    }
+    if (this.root?.active) {
+      this.redrawDim();
+      this.redrawPeek();
+    }
   }
 
   show(step: CoachStep): void {
@@ -172,22 +229,29 @@ export class TechniqueGuidePanel extends Component {
     this.bubble.setPosition(0, top + 110, 0);
 
     this.redrawDim();
+    this.redrawPeek();
     this.root.active = true;
   }
 
   hide(): void {
-    this.holeIndices = new Set();
+    this.spotlight = [];
+    this.pointerIndex = -1;
+    this.clearCatSprites();
+    if (this.peekGfx) this.peekGfx.clear();
+    if (this.chromeGfx) this.chromeGfx.clear();
     if (this.root) this.root.active = false;
+  }
+
+  private clearCatSprites(): void {
+    for (const n of this.catSprites.values()) n.destroy();
+    this.catSprites.clear();
   }
 
   isVisible(): boolean {
     return !!this.root?.active;
   }
 
-  /**
-   * Paint one black semi-transparent veil: HUD/outside + board chrome/gaps,
-   * with holes only for candy **tiles** (not gutters or frame padding).
-   */
+  /** Continuous black veil: HUD + full board (no square hole scraps). */
   private redrawDim(): void {
     if (!this.dimGfx) return;
     const visible = view.getVisibleSize();
@@ -202,10 +266,9 @@ export class TechniqueGuidePanel extends Component {
     const right = x + size / 2;
     const bottom = y - size / 2;
     const top = y + size / 2;
-    // Matches BoardView board chrome padding.
     const framePad = 12;
 
-    // Outside the board frame — same black veil.
+    // Outside board frame.
     g.rect(-halfW, top + framePad, visible.width, halfH - (top + framePad));
     g.fill();
     g.rect(-halfW, -halfH, visible.width, bottom - framePad + halfH);
@@ -219,85 +282,148 @@ export class TechniqueGuidePanel extends Component {
       g.fill();
     }
 
-    // Board chrome (white padding around the grid).
-    g.rect(left - framePad, top, size + framePad * 2, framePad);
+    // Entire board (chrome + every cell + gaps) under one black sheet.
+    g.rect(left - framePad, bottom - framePad, size + framePad * 2, size + framePad * 2);
     g.fill();
-    g.rect(left - framePad, bottom - framePad, size + framePad * 2, framePad);
-    g.fill();
-    g.rect(left - framePad, bottom, framePad, size);
-    g.fill();
-    g.rect(right, bottom, framePad, size);
-    g.fill();
+  }
 
-    // Grid: mask every slot; for spotlight cells only leave the tile interior open
-    // (gutters stay under the black veil).
+  /**
+   * Paint exact rounded candy tiles above the veil for spotlight cells.
+   * Matches BoardView gap/radius so corners are clean (no hole-cut scraps).
+   */
+  private redrawPeek(): void {
+    if (!this.peekGfx || !this.chromeGfx) return;
+    const tiles = this.peekGfx;
+    const chrome = this.chromeGfx;
+    tiles.clear();
+    chrome.clear();
+    if (this.spotlight.length === 0) {
+      this.clearCatSprites();
+      return;
+    }
+
+    const { x, y, size } = this.boardFrame;
+    const left = x - size / 2;
+    const bottom = y - size / 2;
     const n = this.gridSize;
     const cell = size / n;
+    // Must match BoardView.redrawBoard exactly.
     const gap = Math.max(4, cell * 0.09);
-    const margin = gap / 2;
-    for (let r = 0; r < n; r++) {
-      const slotY = bottom + (n - 1 - r) * cell;
-      for (let c = 0; c < n; c++) {
-        const idx = r * n + c;
-        const slotX = left + c * cell;
-        if (!this.holeIndices.has(idx)) {
-          g.rect(slotX, slotY, cell, cell);
-          g.fill();
-          continue;
+    const radius = Math.max(4, cell * 0.12);
+    const strokeW = 4;
+    const catSize = Math.max(28, cell * 0.78);
+    const liveCats = new Set<number>();
+
+    for (const spot of this.spotlight) {
+      const r = rowOf(spot.index, n);
+      const c = colOf(spot.index, n);
+      const tileX = left + c * cell + gap / 2;
+      const tileY = bottom + (n - 1 - r) * cell + gap / 2;
+      const w = cell - gap;
+      const h = cell - gap;
+      const cx = tileX + w / 2;
+      const cy = tileY + h / 2;
+
+      tiles.fillColor = hex(spot.color);
+      tiles.roundRect(tileX, tileY, w, h, radius);
+      tiles.fill();
+
+      if (spot.state === 'CAT') {
+        liveCats.add(spot.index);
+        this.ensurePeekCat(spot.index, cx, cy, catSize);
+        const spr = this.catSprites.get(spot.index);
+        if (!spr?.active) {
+          drawCatIcon(tiles, cx, cy, cell);
         }
-        // Hole = candy tile only; keep board background/gaps masked.
-        g.rect(slotX, slotY, cell, margin);
-        g.fill();
-        g.rect(slotX, slotY + cell - margin, cell, margin);
-        g.fill();
-        g.rect(slotX, slotY + margin, margin, cell - gap);
-        g.fill();
-        g.rect(slotX + cell - margin, slotY + margin, margin, cell - gap);
-        g.fill();
-        // Square corners outside the candy roundRect stay under the veil
-        // so the unmasked hole matches the cell's rounded corners.
-        const tileX = slotX + margin;
-        const tileY = slotY + margin;
-        const tileW = cell - gap;
-        const tileH = cell - gap;
-        const rad = Math.min(Math.max(3, cell * 0.12), tileW / 2, tileH / 2);
-        this.fillRoundRectCornerEars(g, tileX, tileY, tileW, tileH, rad);
+      } else if (spot.state === 'EXCLUDED') {
+        drawExcludeIcon(tiles, cx, cy, cell);
       }
+
+      if (spot.isTarget) {
+        chrome.strokeColor = hex(BOARD_THEME.hint);
+        chrome.lineWidth = strokeW;
+        const inset = Math.max(2, strokeW * 0.35);
+        chrome.roundRect(
+          tileX + inset,
+          tileY + inset,
+          w - inset * 2,
+          h - inset * 2,
+          Math.max(2, radius - 1),
+        );
+        chrome.stroke();
+      }
+    }
+
+    for (const [idx, node] of this.catSprites) {
+      if (!liveCats.has(idx)) {
+        node.destroy();
+        this.catSprites.delete(idx);
+      }
+    }
+
+    if (this.pointerIndex >= 0) {
+      this.drawHand(chrome, this.pointerIndex, n, cell, left, bottom);
     }
   }
 
-  /** Black-fill the four square corner ears outside a rounded rect. */
-  private fillRoundRectCornerEars(
+  private ensurePeekCat(index: number, x: number, y: number, size: number): void {
+    if (!this.peekCats) return;
+    let n = this.catSprites.get(index);
+    if (!n || !n.isValid) {
+      n = mountUiSlice(this.peekCats, 'placeCat', x, y, size, `peek-cat-${index}`);
+      this.catSprites.set(index, n);
+    } else {
+      n.setPosition(x, y, 0);
+      const ui = n.getComponent(UITransform);
+      if (ui) ui.setContentSize(size, size);
+      n.active = true;
+    }
+  }
+
+  private drawHand(
     g: Graphics,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
+    index: number,
+    n: number,
+    cell: number,
+    left: number,
+    bottom: number,
   ): void {
-    // bottom-left (through square corner)
-    g.moveTo(x, y);
-    g.lineTo(x + r, y);
-    g.arc(x + r, y + r, r, -Math.PI / 2, Math.PI, false);
-    g.close();
+    const r = rowOf(index, n);
+    const c = colOf(index, n);
+    const cx = left + c * cell + cell * 0.55;
+    const cy = bottom + (n - 1 - r) * cell + cell * 0.22;
+    const pulse = 0.82 + 0.18 * Math.sin((this.pulse / 1.2) * Math.PI * 2);
+    const rad = cell * 0.2 * pulse;
+
+    g.fillColor = new Color(255, 255, 255, 46);
+    g.circle(cx, cy, rad * 1.55);
     g.fill();
-    // bottom-right
-    g.moveTo(x + w, y);
-    g.lineTo(x + w, y + r);
-    g.arc(x + w - r, y + r, r, 0, -Math.PI / 2, false);
-    g.close();
+    g.strokeColor = new Color(255, 255, 255, 230);
+    g.lineWidth = 3;
+    g.circle(cx, cy, rad * 1.15);
+    g.stroke();
+    g.circle(cx, cy, rad * 0.7);
+    g.stroke();
+
+    const palmX = cx + cell * 0.06;
+    const palmY = cy - cell * 0.08;
+    g.fillColor = hex('#FFFFFF');
+    g.circle(palmX, palmY, cell * 0.17);
     g.fill();
-    // top-right
-    g.moveTo(x + w, y + h);
-    g.lineTo(x + w - r, y + h);
-    g.arc(x + w - r, y + h - r, r, Math.PI / 2, 0, false);
-    g.close();
-    g.fill();
-    // top-left
-    g.moveTo(x, y + h);
-    g.lineTo(x, y + h - r);
-    g.arc(x + r, y + h - r, r, Math.PI, Math.PI / 2, false);
-    g.close();
+    g.strokeColor = new Color(40, 40, 40, 64);
+    g.lineWidth = 1.5;
+    g.circle(palmX, palmY, cell * 0.17);
+    g.stroke();
+
+    for (let i = -1; i <= 2; i++) {
+      const fx = palmX + i * cell * 0.075 - cell * 0.04;
+      const fy = palmY + cell * 0.1;
+      g.fillColor = hex('#FFFFFF');
+      g.roundRect(fx, fy, cell * 0.07, cell * 0.2, 5);
+      g.fill();
+    }
+    g.fillColor = hex('#FFFFFF');
+    g.roundRect(palmX - cell * 0.26, palmY - cell * 0.02, cell * 0.16, cell * 0.09, 5);
     g.fill();
   }
 }
