@@ -289,9 +289,12 @@ export class BoardView extends Component {
     const origin = -this.boardSizePx / 2;
     const presented = presentConflicts(validation);
 
-    const gap = Math.max(3, cell * 0.07);
+    // Keep gap in sync with redrawBoard so coach holes/strokes match tiles.
+    const gap = Math.max(4, cell * 0.09);
     const radius = Math.max(3, cell * 0.12);
     const strokeW = Math.max(5.5, cell * 0.12);
+    /** Teaching tip ring — fixed 3px. */
+    const coachStrokeW = 3;
 
     // Coach rings/hand only — black veil is TechniqueGuidePanel (not tile tint).
     if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {
@@ -299,7 +302,7 @@ export class BoardView extends Component {
         this.strokeCell(g, idx, size, cell, origin, gap, radius, {
           fill: 'rgba(0,0,0,0)',
           stroke: BOARD_THEME.hint,
-          lineWidth: strokeW,
+          lineWidth: coachStrokeW,
         });
       }
       if (this.coachPointer >= 0) {
@@ -411,7 +414,7 @@ export class BoardView extends Component {
     if (!this.snap) return [];
     const size = this.snap.level.size;
     const cell = this.boardSizePx / size;
-    const gap = Math.max(3, cell * 0.07);
+    const gap = Math.max(4, cell * 0.09);
     const radius = Math.max(3, cell * 0.12);
     const origin = -this.boardSizePx / 2;
     const bx = this.node.position.x;

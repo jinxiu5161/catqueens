@@ -185,8 +185,8 @@ export class TechniqueGuidePanel extends Component {
   }
 
   /**
-   * Paint one black semi-transparent veil: HUD/outside + board strips with
-   * rectangular holes for spotlight cells (not tile recoloring).
+   * Paint one black semi-transparent veil: HUD/outside + board chrome/gaps,
+   * with holes only for candy **tiles** (not gutters or frame padding).
    */
   private redrawDim(): void {
     if (!this.dimGfx) return;
@@ -202,40 +202,58 @@ export class TechniqueGuidePanel extends Component {
     const right = x + size / 2;
     const bottom = y - size / 2;
     const top = y + size / 2;
+    // Matches BoardView board chrome padding.
+    const framePad = 12;
 
-    // Outside the board — same black veil as on-board mask.
-    g.rect(-halfW, top, visible.width, halfH - top);
+    // Outside the board frame — same black veil.
+    g.rect(-halfW, top + framePad, visible.width, halfH - (top + framePad));
     g.fill();
-    g.rect(-halfW, -halfH, visible.width, bottom + halfH);
+    g.rect(-halfW, -halfH, visible.width, bottom - framePad + halfH);
     g.fill();
-    if (left > -halfW) {
-      g.rect(-halfW, bottom, left + halfW, size);
+    if (left - framePad > -halfW) {
+      g.rect(-halfW, bottom - framePad, left - framePad + halfW, size + framePad * 2);
       g.fill();
     }
-    if (right < halfW) {
-      g.rect(right, bottom, halfW - right, size);
+    if (right + framePad < halfW) {
+      g.rect(right + framePad, bottom - framePad, halfW - (right + framePad), size + framePad * 2);
       g.fill();
     }
 
-    // Board: continuous black strips per row, skipping hole columns.
+    // Board chrome (white padding around the grid).
+    g.rect(left - framePad, top, size + framePad * 2, framePad);
+    g.fill();
+    g.rect(left - framePad, bottom - framePad, size + framePad * 2, framePad);
+    g.fill();
+    g.rect(left - framePad, bottom, framePad, size);
+    g.fill();
+    g.rect(right, bottom, framePad, size);
+    g.fill();
+
+    // Grid: mask every slot; for spotlight cells only leave the tile interior open
+    // (gutters stay under the black veil).
     const n = this.gridSize;
     const cell = size / n;
+    const gap = Math.max(4, cell * 0.09);
+    const margin = gap / 2;
     for (let r = 0; r < n; r++) {
-      const rowY = bottom + (n - 1 - r) * cell;
-      let c = 0;
-      while (c < n) {
+      const slotY = bottom + (n - 1 - r) * cell;
+      for (let c = 0; c < n; c++) {
         const idx = r * n + c;
-        if (this.holeIndices.has(idx)) {
-          c += 1;
+        const slotX = left + c * cell;
+        if (!this.holeIndices.has(idx)) {
+          g.rect(slotX, slotY, cell, cell);
+          g.fill();
           continue;
         }
-        const start = c;
-        while (c < n && !this.holeIndices.has(r * n + c)) c += 1;
-        const segW = (c - start) * cell;
-        if (segW > 0) {
-          g.rect(left + start * cell, rowY, segW, cell);
-          g.fill();
-        }
+        // Hole = candy tile only; keep board background/gaps masked.
+        g.rect(slotX, slotY, cell, margin);
+        g.fill();
+        g.rect(slotX, slotY + cell - margin, cell, margin);
+        g.fill();
+        g.rect(slotX, slotY + margin, margin, cell - gap);
+        g.fill();
+        g.rect(slotX + cell - margin, slotY + margin, margin, cell - gap);
+        g.fill();
       }
     }
   }
