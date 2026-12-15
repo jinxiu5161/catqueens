@@ -268,9 +268,11 @@ export class BoardView extends Component {
     const w = cell - gap;
     const h = cell - gap;
     const inset = Math.max(2, style.lineWidth * 0.35);
-    g.fillColor = hexColor(style.fill);
-    g.roundRect(x, y, w, h, radius);
-    g.fill();
+    if (style.fill && style.fill !== 'rgba(0,0,0,0)' && !style.fill.endsWith(',0)')) {
+      g.fillColor = hexColor(style.fill);
+      g.roundRect(x, y, w, h, radius);
+      g.fill();
+    }
     g.strokeColor = hexColor(style.stroke);
     g.lineWidth = style.lineWidth;
     g.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(2, radius - 1));
@@ -291,19 +293,11 @@ export class BoardView extends Component {
     const radius = Math.max(3, cell * 0.12);
     const strokeW = Math.max(5.5, cell * 0.12);
 
-    // Coach: only teaching-related + actionable cells (no full-board dim).
+    // Coach rings/hand only — black veil is TechniqueGuidePanel (not tile tint).
     if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {
-      for (const idx of this.coachFocus) {
-        if (this.coachTargets.has(idx)) continue;
-        this.strokeCell(g, idx, size, cell, origin, gap, radius, {
-          fill: BOARD_THEME.coachFocusFill,
-          stroke: BOARD_THEME.coachFocus,
-          lineWidth: Math.max(4, cell * 0.09),
-        });
-      }
       for (const idx of this.coachTargets) {
         this.strokeCell(g, idx, size, cell, origin, gap, radius, {
-          fill: BOARD_THEME.hintFill,
+          fill: 'rgba(0,0,0,0)',
           stroke: BOARD_THEME.hint,
           lineWidth: strokeW,
         });

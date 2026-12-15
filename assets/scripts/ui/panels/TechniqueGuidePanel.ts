@@ -14,14 +14,8 @@ import { REGION_COLORS } from '../board/BoardTheme';
 
 const { ccclass } = _decorator;
 
-export type CoachHoleRect = {
-  /** Bottom-left in TechniqueGuide / Game root space. */
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  radius: number;
-};
+/** Pure black veil — same overlay for HUD and non-spotlight board. */
+const MASK = new Color(0, 0, 0, 170);
 
 function hex(c: string): Color {
   const out = new Color();
@@ -30,9 +24,9 @@ function hex(c: string): Color {
 }
 
 /**
- * Reference-style coach chrome: full-screen dark mask with hole-cuts for
- * spotlight cells; white tip bubble stays on top (unmasked). Board hand /
- * target rings stay on BoardView and show through the holes.
+ * Coach chrome: one semi-transparent **black** overlay over HUD + board,
+ * with rectangular hole-cuts for spotlight cells. Tip bubble sits above the
+ * mask (unmasked). Does not recolor tiles — it literally paints a black veil.
  */
 @ccclass('TechniqueGuidePanel')
 export class TechniqueGuidePanel extends Component {
@@ -42,7 +36,8 @@ export class TechniqueGuidePanel extends Component {
   private chipHost: Node | null = null;
   private bodyLabel: Label | null = null;
   private boardFrame: { x: number; y: number; size: number } = { x: 0, y: 40, size: 900 };
-  private holes: CoachHoleRect[] = [];
+  /** Cell indices that stay unmasked (focus ∪ targets). */
+  private holeIndices = new Set<number>();
   private gridSize = 8;
 
   onLoad(): void {
@@ -55,7 +50,6 @@ export class TechniqueGuidePanel extends Component {
     const dimNode = new Node('ScreenDim');
     dimNode.layer = this.node.layer;
     dimNode.addComponent(UITransform).setContentSize(visible.width, visible.height);
-    // Visual mask only — board taps still reach BoardView; coach filters to targets.
     this.dimGfx = dimNode.addComponent(Graphics);
     this.root.addChild(dimNode);
 
@@ -112,9 +106,23 @@ export class TechniqueGuidePanel extends Component {
     if (this.root?.active) this.redrawDim();
   }
 
-  /** Hole-cut cells in root space (focus + targets). Empty = dim whole board. */
-  setSpotlightHoles(holes: CoachHoleRect[]): void {
-    this.holes = holes;
+  /**
+   * Hole-cut cell indices (teaching-related + actionable). Empty = veil whole board.
+   * @deprecated Prefer setSpotlightCellIndices — kept name for GameController call site.
+   */
+  setSpotlightHoles(
+    holes: Array<{ x: number; y: number; w: number; h: number; radius: number }> | number[],
+  ): void {
+    if (holes.length > 0 && typeof holes[0] === 'number') {
+      this.setSpotlightCellIndices(holes as number[]);
+      return;
+    }
+    // Legacy rects ignored for mask geometry — indices must be set via setSpotlightCellIndices.
+    if (this.root?.active) this.redrawDim();
+  }
+
+  setSpotlightCellIndices(indices: number[]): void {
+    this.holeIndices = new Set(indices.filter((i) => i >= 0));
     if (this.root?.active) this.redrawDim();
   }
 
@@ -168,7 +176,7 @@ export class TechniqueGuidePanel extends Component {
   }
 
   hide(): void {
-    this.holes = [];
+    this.holeIndices = new Set();
     if (this.root) this.root.active = false;
   }
 
@@ -177,16 +185,15 @@ export class TechniqueGuidePanel extends Component {
   }
 
   /**
-   * Full-screen dim with the same opacity everywhere. Spotlight cells are
-   * skipped (holes); the tip bubble sits above the dim node so it stays bright.
+   * Paint one black semi-transparent veil: HUD/outside + board strips with
+   * rectangular holes for spotlight cells (not tile recoloring).
    */
   private redrawDim(): void {
     if (!this.dimGfx) return;
     const visible = view.getVisibleSize();
     const g = this.dimGfx;
     g.clear();
-    // Match reference: one dark veil over HUD + non-spotlight board cells.
-    g.fillColor = new Color(20, 14, 10, 168);
+    g.fillColor = MASK;
 
     const halfW = visible.width / 2;
     const halfH = visible.height / 2;
@@ -196,7 +203,7 @@ export class TechniqueGuidePanel extends Component {
     const bottom = y - size / 2;
     const top = y + size / 2;
 
-    // Outside the board — full veil (HUD, footer, margins).
+    // Outside the board — same black veil as on-board mask.
     g.rect(-halfW, top, visible.width, halfH - top);
     g.fill();
     g.rect(-halfW, -halfH, visible.width, bottom + halfH);
@@ -210,27 +217,25 @@ export class TechniqueGuidePanel extends Component {
       g.fill();
     }
 
-    // Inside the board — dim every cell that is not a spotlight hole.
+    // Board: continuous black strips per row, skipping hole columns.
     const n = this.gridSize;
     const cell = size / n;
-    const gap = Math.max(3, cell * 0.07);
-    const radius = Math.max(3, cell * 0.12);
-    const holeSet = new Set(
-      this.holes.map((h) => `${Math.round(h.x)}:${Math.round(h.y)}`),
-    );
-
     for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const cx = left + c * cell + gap / 2;
-        const cy = bottom + (n - 1 - r) * cell + gap / 2;
-        const key = `${Math.round(cx)}:${Math.round(cy)}`;
-        if (holeSet.has(key)) continue;
-        // Also accept holes matched by overlap (float drift).
-        if (this.holes.some((h) => Math.abs(h.x - cx) < 2 && Math.abs(h.y - cy) < 2)) {
+      const rowY = bottom + (n - 1 - r) * cell;
+      let c = 0;
+      while (c < n) {
+        const idx = r * n + c;
+        if (this.holeIndices.has(idx)) {
+          c += 1;
           continue;
         }
-        g.roundRect(cx, cy, cell - gap, cell - gap, radius);
-        g.fill();
+        const start = c;
+        while (c < n && !this.holeIndices.has(r * n + c)) c += 1;
+        const segW = (c - start) * cell;
+        if (segW > 0) {
+          g.rect(left + start * cell, rowY, segW, cell);
+          g.fill();
+        }
       }
     }
   }
