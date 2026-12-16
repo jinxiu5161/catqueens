@@ -13,7 +13,7 @@ import { colOf, rowOf } from '../../core/puzzle/PuzzleTypes';
 import { BOARD_THEME, REGION_COLORS } from './BoardTheme';
 import { hitTestBoard } from './BoardHitTest';
 import { drawCatIcon, drawExcludeIcon } from './CellIcons';
-import { EXCLUDE_DRAW_SEC } from './ExcludeDraw';
+import { EXCLUDE_DRAW_SEC, excludeCellScale } from './ExcludeDraw';
 import { presentConflicts } from './ConflictPresenter';
 import { mountUiSlice } from '../UiSpriteMount';
 
@@ -150,7 +150,10 @@ export class BoardView extends Component {
         }
         dirty = true;
       }
-      if (dirty) this.redrawPieces();
+      if (dirty) {
+        this.redrawBoard();
+        this.redrawPieces();
+      }
     }
     if (this.coachPointer < 0) return;
     this.coachPulse = (this.coachPulse + dt) % 1.2;
@@ -162,6 +165,13 @@ export class BoardView extends Component {
     const t = this.excludeAnim.get(index);
     if (t == null) return 1;
     return Math.min(1, t / EXCLUDE_DRAW_SEC);
+  }
+
+  /** Scale for an excluding cell (1 when idle). */
+  excludeTileScale(index: number): number {
+    const t = this.excludeAnim.get(index);
+    if (t == null) return 1;
+    return excludeCellScale(t);
   }
 
   render(snap: SessionSnapshot): void {
@@ -218,10 +228,15 @@ export class BoardView extends Component {
         const y = origin + (size - 1 - r) * cell + gap / 2;
         const w = cell - gap;
         const h = cell - gap;
+        const scale = this.excludeTileScale(idx);
+        const dw = w * scale;
+        const dh = h * scale;
+        const dx = x + (w - dw) / 2;
+        const dy = y + (h - dh) / 2;
         // Keep region color under the cat (no green fill); hint stroke is separate.
         void board;
         g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
-        g.roundRect(x, y, w, h, radius);
+        g.roundRect(dx, dy, dw, dh, Math.max(2, radius * scale));
         g.fill();
       }
     }
@@ -250,7 +265,8 @@ export class BoardView extends Component {
         live.add(i);
         this.ensureCatSprite(i, cx, cy, catSize);
       } else {
-        drawExcludeIcon(g, cx, cy, cell, undefined, this.excludeDrawProgress(i));
+        const scale = this.excludeTileScale(i);
+        drawExcludeIcon(g, cx, cy, cell * scale, undefined, this.excludeDrawProgress(i));
       }
     }
 

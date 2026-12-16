@@ -461,6 +461,7 @@ export class GameController extends Component {
     guideNode.layer = root.layer;
     this.techniqueGuide = guideNode.addComponent(TechniqueGuidePanel);
     this.techniqueGuide.setExcludeProgress((i) => this.boardView.excludeDrawProgress(i));
+    this.techniqueGuide.setExcludeScale((i) => this.boardView.excludeTileScale(i));
     root.addChild(guideNode);
   }
 

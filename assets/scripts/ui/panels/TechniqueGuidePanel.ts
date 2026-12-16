@@ -55,6 +55,7 @@ export class TechniqueGuidePanel extends Component {
   private pointerIndex = -1;
   private pulse = 0;
   private excludeProgress: (index: number) => number = () => 1;
+  private excludeScale: (index: number) => number = () => 1;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -138,6 +139,10 @@ export class TechniqueGuidePanel extends Component {
 
   setExcludeProgress(getter: (index: number) => number): void {
     this.excludeProgress = getter;
+  }
+
+  setExcludeScale(getter: (index: number) => number): void {
+    this.excludeScale = getter;
   }
 
   update(dt: number): void {
@@ -330,9 +335,14 @@ export class TechniqueGuidePanel extends Component {
       const h = cell - gap;
       const cx = tileX + w / 2;
       const cy = tileY + h / 2;
+      const scale = this.excludeScale(spot.index);
+      const dw = w * scale;
+      const dh = h * scale;
+      const dx = tileX + (w - dw) / 2;
+      const dy = tileY + (h - dh) / 2;
 
       tiles.fillColor = hex(spot.color);
-      tiles.roundRect(tileX, tileY, w, h, radius);
+      tiles.roundRect(dx, dy, dw, dh, Math.max(2, radius * scale));
       tiles.fill();
 
       if (spot.state === 'CAT') {
@@ -343,7 +353,14 @@ export class TechniqueGuidePanel extends Component {
           drawCatIcon(tiles, cx, cy, cell);
         }
       } else if (spot.state === 'EXCLUDED') {
-        drawExcludeIcon(tiles, cx, cy, cell, undefined, this.excludeProgress(spot.index));
+        drawExcludeIcon(
+          tiles,
+          cx,
+          cy,
+          cell * scale,
+          undefined,
+          this.excludeProgress(spot.index),
+        );
       }
 
       if (spot.isTarget) {
