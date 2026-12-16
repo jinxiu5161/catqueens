@@ -11,7 +11,8 @@ import type { SessionSnapshot } from '../../app/GameSession';
 import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
 import { GAME_UI } from '../GameLayout';
-import { mountUiSlice } from '../UiSpriteMount';
+import { applyUiSlice, mountUiSlice } from '../UiSpriteMount';
+import { catBlinking } from '../CatBlink';
 import { strokeEmptyHeart } from '../board/WrongPlaceDraw';
 
 const { ccclass } = _decorator;
@@ -38,6 +39,9 @@ export class GameHUD extends Component {
   private ruleCaptions: Array<Label | null> = [null, null, null];
   private heartIcons: Node[] = [];
   private badgeBgX = 0;
+  private brandCat: Node | null = null;
+  private progressCat: Node | null = null;
+  private blinkPhase = 0;
 
   onLoad(): void {
     const chromeNode = new Node('HudChrome');
@@ -89,6 +93,24 @@ export class GameHUD extends Component {
     this.mountStaticSlices();
   }
 
+  update(dt: number): void {
+    this.blinkPhase += dt;
+    if (this.brandCat?.isValid) {
+      applyUiSlice(
+        this.brandCat,
+        catBlinking(this.blinkPhase) ? 'brandCatBlink' : 'brandCat',
+        GAME_UI.brandIcon,
+      );
+    }
+    if (this.progressCat?.isValid) {
+      applyUiSlice(
+        this.progressCat,
+        catBlinking(this.blinkPhase + 1.3, 3.8) ? 'progressCatBlink' : 'progressCat',
+        GAME_UI.progressIcon,
+      );
+    }
+  }
+
   render(snap: SessionSnapshot, message = ''): void {
     if (this.levelLabel) {
       this.levelLabel.string = i18n.t('hud.level', { id: snap.level.id });
@@ -121,14 +143,14 @@ export class GameHUD extends Component {
 
   private mountStaticSlices(): void {
     const L = GAME_UI.left;
-    mountUiSlice(
+    this.brandCat = mountUiSlice(
       this.node,
       'brandCat',
       L + GAME_UI.brandIcon / 2,
       GAME_UI.brandY,
       GAME_UI.brandIcon,
     );
-    mountUiSlice(
+    this.progressCat = mountUiSlice(
       this.node,
       'progressCat',
       L + GAME_UI.progressIcon / 2,

@@ -34,6 +34,7 @@ import {
 import { drawBrokenHeart } from './WrongPlaceDraw';
 import { presentConflicts } from './ConflictPresenter';
 import { applyUiSlice, mountUiSlice } from '../UiSpriteMount';
+import { catBlinking } from '../CatBlink';
 
 const { ccclass, property } = _decorator;
 
@@ -249,6 +250,11 @@ export class BoardView extends Component {
   catHappy(index: number): boolean {
     const t = this.placeAnim.get(index);
     return t != null && placeHappy(t);
+  }
+
+  catBlinking(index: number): boolean {
+    if (this.catHappy(index)) return false;
+    return catBlinking(this.breathePhase + index * 0.41);
   }
 
   wrongTile(index: number): { fill: number; scale: number } | null {
@@ -484,7 +490,8 @@ export class BoardView extends Component {
       if (!node.isValid) continue;
       const scale = this.catVisualScale(idx);
       node.setScale(scale, scale, 1);
-      applyUiSlice(node, this.catHappy(idx) ? 'placeCatHappy' : 'placeCat', catSize);
+      const key = this.catHappy(idx) ? 'placeCatHappy' : this.catBlinking(idx) ? 'placeCatBlink' : 'placeCat';
+      applyUiSlice(node, key, catSize);
     }
   }
 

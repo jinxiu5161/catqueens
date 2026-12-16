@@ -466,6 +466,7 @@ export class GameController extends Component {
     this.techniqueGuide.setCatPose(
       (i) => this.boardView.catVisualScale(i),
       (i) => this.boardView.catHappy(i),
+      (i) => this.boardView.catBlinking(i),
     );
     this.techniqueGuide.setWrongFx({
       tile: (i) => this.boardView.wrongTile(i),

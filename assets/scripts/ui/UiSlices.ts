@@ -5,10 +5,13 @@
  */
 export const UI_SLICES = {
   brandCat: 'ui/brand-cat',
+  brandCatBlink: 'ui/brand-cat-blink',
   progressCat: 'ui/progress-cat',
+  progressCatBlink: 'ui/progress-cat-blink',
   pieceCat: 'ui/piece-cat',
-  /** Figma node 24:3 — placed cat on board. */
+  /** Photoreal placed cat on the board. */
   placeCat: 'ui/place-cat',
+  placeCatBlink: 'ui/place-cat-blink',
   /** Open-mouth smile used at the peak of a correct placement. */
   placeCatHappy: 'ui/place-cat-happy',
   /** Yellow star that rises after a correct placement. */

@@ -67,6 +67,7 @@ export class TechniqueGuidePanel extends Component {
   private excludeScale: (index: number) => number = () => 1;
   private catScale: (index: number) => number = () => 1;
   private catHappy: (index: number) => boolean = () => false;
+  private catBlink: (index: number) => boolean = () => false;
   private wrongTile: (index: number) => { fill: number; scale: number } | null = () => null;
   private wrongWhite: (index: number) => number = () => 0;
   private wrongRed: (index: number) => number = () => 0;
@@ -170,9 +171,11 @@ export class TechniqueGuidePanel extends Component {
   setCatPose(
     scale: (index: number) => number,
     happy: (index: number) => boolean,
+    blink: (index: number) => boolean = () => false,
   ): void {
     this.catScale = scale;
     this.catHappy = happy;
+    this.catBlink = blink;
   }
 
   setWrongFx(opts: {
@@ -473,7 +476,8 @@ export class TechniqueGuidePanel extends Component {
       } else {
         const scaleNow = this.catScale(idx);
         node.setScale(scaleNow, scaleNow, 1);
-        applyUiSlice(node, this.catHappy(idx) ? 'placeCatHappy' : 'placeCat', catSize);
+        const key = this.catHappy(idx) ? 'placeCatHappy' : this.catBlink(idx) ? 'placeCatBlink' : 'placeCat';
+        applyUiSlice(node, key, catSize);
       }
     }
 

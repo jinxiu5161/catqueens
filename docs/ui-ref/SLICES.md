@@ -4,11 +4,14 @@
 
 | 文件 | Figma 节点 | 用途 |
 | --- | --- | --- |
-| `brand-cat.png` | `24:888` | 左上品牌猫头 |
-| `progress-cat.png` | `24:906` | 放置进度左侧猫 |
+| `brand-cat.png` | 生成 | 左上品牌猫头，写实透明底 |
+| `brand-cat-blink.png` | 生成 | 品牌猫眨眼帧 |
+| `progress-cat.png` | 生成 | 放置进度左侧猫，写实透明底 |
+| `progress-cat-blink.png` | 生成 | 进度猫眨眼帧 |
 | `piece-cat.png` | `24:924` | 棋盘猫棋子（旧） |
-| `place-cat.png` | `24:3` | 棋盘放猫图标（当前） |
-| `place-cat-happy.png` | 由 `24:3` 改嘴 | 放对瞬间的开心脸 |
+| `place-cat.png` | 生成 | 棋盘放猫，写实透明底 |
+| `place-cat-blink.png` | 生成 | 放猫眨眼帧 |
+| `place-cat-happy.png` | 生成 | 放对瞬间的开心脸 |
 | `place-star.png` | 生成 | 放对后升起的黄星 |
 | `heart.png` | `21:70` | 红心 |
 | `exclude.png` | `21:159` | 排除 × |
