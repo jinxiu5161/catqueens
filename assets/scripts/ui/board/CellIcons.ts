@@ -1,6 +1,6 @@
-import type { Graphics } from 'cc';
-import { Color } from 'cc';
+import { Color, Graphics } from 'cc';
 import { BOARD_THEME } from './BoardTheme';
+import { excludeStrokeProgress } from './ExcludeDraw';
 
 function hex(c: string): Color {
   const out = new Color();
@@ -81,22 +81,38 @@ export function drawCatIcon(
   g.fill();
 }
 
-/** White × on colored cells (readable on pastel regions). */
+/**
+ * White × on colored cells (readable on pastel regions).
+ * `progress` 0–1 grows stroke 1 then stroke 2 from the center (reference clip).
+ */
 export function drawExcludeIcon(
   g: Graphics,
   cx: number,
   cy: number,
   cell: number,
   stroke = '#FFFFFF',
+  progress = 1,
 ): void {
-  const s = cell * 0.22;
+  const { first, second } = excludeStrokeProgress(progress);
+  if (first <= 0 && second <= 0) return;
+
+  const s = cell * 0.24;
   g.strokeColor = hex(stroke);
-  g.lineWidth = Math.max(2.5, cell * 0.06);
-  g.moveTo(cx - s, cy - s);
-  g.lineTo(cx + s, cy + s);
-  g.stroke();
-  g.moveTo(cx + s, cy - s);
-  g.lineTo(cx - s, cy + s);
-  g.stroke();
+  g.lineWidth = Math.max(3, cell * 0.08);
+  g.lineCap = Graphics.LineCap.ROUND;
+  g.lineJoin = Graphics.LineJoin.ROUND;
+
+  if (first > 0) {
+    const h = s * first;
+    g.moveTo(cx - h, cy - h);
+    g.lineTo(cx + h, cy + h);
+    g.stroke();
+  }
+  if (second > 0) {
+    const h = s * second;
+    g.moveTo(cx + h, cy - h);
+    g.lineTo(cx - h, cy + h);
+    g.stroke();
+  }
   void rgba;
 }

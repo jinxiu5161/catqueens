@@ -73,7 +73,6 @@ export class GameController extends Component {
       hitTest: (x, y) => this.boardView.hitTest(x, y),
       onTap: (i) => {
         if (!this.session.canAcceptInput()) return;
-        this.boardView.playTapBounce(i);
         if (this.coach) {
           this.handleCoachTap(i);
           return;
@@ -84,7 +83,6 @@ export class GameController extends Component {
       },
       onDoubleTap: (i) => {
         if (!this.session.canAcceptInput()) return;
-        this.boardView.playTapBounce(i);
         if (this.coach) {
           this.handleCoachDoubleTap(i);
           return;
@@ -462,6 +460,7 @@ export class GameController extends Component {
     const guideNode = new Node('TechniqueGuide');
     guideNode.layer = root.layer;
     this.techniqueGuide = guideNode.addComponent(TechniqueGuidePanel);
+    this.techniqueGuide.setExcludeProgress((i) => this.boardView.excludeDrawProgress(i));
     root.addChild(guideNode);
   }
 

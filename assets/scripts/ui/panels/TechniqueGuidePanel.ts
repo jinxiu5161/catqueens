@@ -54,6 +54,7 @@ export class TechniqueGuidePanel extends Component {
   private spotlight: SpotlightCellView[] = [];
   private pointerIndex = -1;
   private pulse = 0;
+  private excludeProgress: (index: number) => number = () => 1;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -135,9 +136,15 @@ export class TechniqueGuidePanel extends Component {
     this.root.active = false;
   }
 
+  setExcludeProgress(getter: (index: number) => number): void {
+    this.excludeProgress = getter;
+  }
+
   update(dt: number): void {
-    if (!this.root?.active || this.pointerIndex < 0) return;
-    this.pulse = (this.pulse + dt) % 1.2;
+    if (!this.root?.active) return;
+    if (this.pointerIndex >= 0) {
+      this.pulse = (this.pulse + dt) % 1.2;
+    }
     this.redrawPeek();
   }
 
@@ -336,7 +343,7 @@ export class TechniqueGuidePanel extends Component {
           drawCatIcon(tiles, cx, cy, cell);
         }
       } else if (spot.state === 'EXCLUDED') {
-        drawExcludeIcon(tiles, cx, cy, cell);
+        drawExcludeIcon(tiles, cx, cy, cell, undefined, this.excludeProgress(spot.index));
       }
 
       if (spot.isTarget) {

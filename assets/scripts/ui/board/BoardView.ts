@@ -5,16 +5,15 @@ import {
   EventTouch,
   Graphics,
   Node,
-  Tween,
   UITransform,
   Vec3,
-  tween,
 } from 'cc';
 import type { SessionSnapshot } from '../../app/GameSession';
 import { colOf, rowOf } from '../../core/puzzle/PuzzleTypes';
 import { BOARD_THEME, REGION_COLORS } from './BoardTheme';
 import { hitTestBoard } from './BoardHitTest';
 import { drawCatIcon, drawExcludeIcon } from './CellIcons';
+import { EXCLUDE_DRAW_SEC } from './ExcludeDraw';
 import { presentConflicts } from './ConflictPresenter';
 import { mountUiSlice } from '../UiSpriteMount';
 
@@ -51,10 +50,9 @@ export class BoardView extends Component {
   private coachPointer = -1;
   private coachPulse = 0;
   private onPointer: BoardCellHandler | null = null;
-  private tapFx: Node | null = null;
-  private tapFxGfx: Graphics | null = null;
-  /** While >= 0, hide the underlay candy so the scale bounce reads clearly. */
-  private tapBounceIndex = -1;
+  /** Elapsed seconds of in-progress exclude draw, keyed by cell index. */
+  private excludeAnim = new Map<number, number>();
+  private seenBoard: SessionSnapshot['board'] | null = null;
 
   onLoad(): void {
     const ui = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
@@ -83,14 +81,6 @@ export class BoardView extends Component {
     oNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
     this.overlay = oNode.addComponent(Graphics);
     this.node.addChild(oNode);
-
-    const fx = new Node('TapFx');
-    fx.layer = this.node.layer;
-    fx.addComponent(UITransform).setContentSize(100, 100);
-    this.tapFxGfx = fx.addComponent(Graphics);
-    fx.active = false;
-    this.tapFx = fx;
-    this.node.addChild(fx);
 
     this.node.on(Node.EventType.TOUCH_START, this.onTouchStart, this);
     this.node.on(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
@@ -149,13 +139,46 @@ export class BoardView extends Component {
   }
 
   update(dt: number): void {
+    if (this.excludeAnim.size > 0) {
+      let dirty = false;
+      for (const [idx, t] of this.excludeAnim) {
+        const next = t + dt;
+        if (next >= EXCLUDE_DRAW_SEC) {
+          this.excludeAnim.delete(idx);
+        } else {
+          this.excludeAnim.set(idx, next);
+        }
+        dirty = true;
+      }
+      if (dirty) this.redrawPieces();
+    }
     if (this.coachPointer < 0) return;
     this.coachPulse = (this.coachPulse + dt) % 1.2;
     this.redrawOverlay();
   }
 
+  /** 0–1 draw progress for an in-flight ×; 1 when complete or idle. */
+  excludeDrawProgress(index: number): number {
+    const t = this.excludeAnim.get(index);
+    if (t == null) return 1;
+    return Math.min(1, t / EXCLUDE_DRAW_SEC);
+  }
+
   render(snap: SessionSnapshot): void {
+    const prev = this.seenBoard;
     this.snap = snap;
+    if (prev && prev.length === snap.board.length) {
+      for (let i = 0; i < snap.board.length; i++) {
+        if (snap.board[i] === 'EXCLUDED' && prev[i] !== 'EXCLUDED') {
+          this.excludeAnim.set(i, 0);
+        } else if (snap.board[i] !== 'EXCLUDED') {
+          this.excludeAnim.delete(i);
+        }
+      }
+    } else {
+      this.excludeAnim.clear();
+    }
+    this.seenBoard = [...snap.board];
     this.redrawBoard();
     this.redrawPieces();
     this.redrawOverlay();
@@ -190,7 +213,6 @@ export class BoardView extends Component {
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
-        if (idx === this.tapBounceIndex) continue; // tapFx is the visible candy
         const region = level.regions[idx] ?? 0;
         const x = origin + c * cell + gap / 2;
         const y = origin + (size - 1 - r) * cell + gap / 2;
@@ -218,7 +240,6 @@ export class BoardView extends Component {
     const live = new Set<number>();
 
     for (let i = 0; i < size * size; i++) {
-      if (i === this.tapBounceIndex) continue; // rides on tapFx during bounce
       const state = board[i];
       if (state !== 'CAT' && state !== 'EXCLUDED') continue;
       const r = rowOf(i, size);
@@ -229,7 +250,7 @@ export class BoardView extends Component {
         live.add(i);
         this.ensureCatSprite(i, cx, cy, catSize);
       } else {
-        drawExcludeIcon(g, cx, cy, cell);
+        drawExcludeIcon(g, cx, cy, cell, undefined, this.excludeDrawProgress(i));
       }
     }
 
@@ -442,61 +463,6 @@ export class BoardView extends Component {
       });
     }
     return out;
-  }
-
-  /**
-   * ~0.2s elastic shrink → overshoot → settle. No stroke flash.
-   * Hides the underlay candy so the scale delta is obvious.
-   */
-  playTapBounce(index: number): void {
-    if (!this.snap || !this.tapFx || !this.tapFxGfx) return;
-    const size = this.snap.level.size;
-    if (index < 0 || index >= size * size) return;
-    const cell = this.boardSizePx / size;
-    const gap = Math.max(4, cell * 0.09);
-    const radius = Math.max(4, cell * 0.12);
-    const origin = -this.boardSizePx / 2;
-    const r = rowOf(index, size);
-    const c = colOf(index, size);
-    const w = cell - gap;
-    const cx = origin + c * cell + cell / 2;
-    const cy = origin + (size - 1 - r) * cell + cell / 2;
-    const region = this.snap.level.regions[index] ?? 0;
-    const fill = REGION_COLORS[region % REGION_COLORS.length]!;
-    const state = this.snap.board[index];
-
-    Tween.stopAllByTarget(this.tapFx);
-    this.tapBounceIndex = index;
-    this.redrawBoard();
-    this.redrawPieces();
-
-    const ui = this.tapFx.getComponent(UITransform)!;
-    ui.setContentSize(w, w);
-    this.tapFx.setPosition(cx, cy, 0);
-    this.tapFx.setScale(1, 1, 1);
-    this.tapFxGfx.clear();
-    this.tapFxGfx.fillColor = hexColor(fill);
-    this.tapFxGfx.roundRect(-w / 2, -w / 2, w, w, radius);
-    this.tapFxGfx.fill();
-    if (state === 'CAT') {
-      drawCatIcon(this.tapFxGfx, 0, 0, cell);
-    } else if (state === 'EXCLUDED') {
-      drawExcludeIcon(this.tapFxGfx, 0, 0, cell);
-    }
-    this.tapFx.active = true;
-
-    // Punchier shrink + clear overshoot, still ~0.2s total.
-    tween(this.tapFx)
-      .to(0.055, { scale: new Vec3(0.68, 0.68, 1) }, { easing: 'quadOut' })
-      .to(0.095, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'quadOut' })
-      .to(0.05, { scale: new Vec3(1, 1, 1) }, { easing: 'quadInOut' })
-      .call(() => {
-        this.tapBounceIndex = -1;
-        if (this.tapFx) this.tapFx.active = false;
-        this.redrawBoard();
-        this.redrawPieces();
-      })
-      .start();
   }
 
   private localFromTouch(e: EventTouch): { x: number; y: number } {
