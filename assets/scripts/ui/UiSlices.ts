@@ -9,6 +9,10 @@ export const UI_SLICES = {
   pieceCat: 'ui/piece-cat',
   /** Figma node 24:3 — placed cat on board. */
   placeCat: 'ui/place-cat',
+  /** Open-mouth smile used at the peak of a correct placement. */
+  placeCatHappy: 'ui/place-cat-happy',
+  /** Yellow star that rises after a correct placement. */
+  placeStar: 'ui/place-star',
   heart: 'ui/heart',
   exclude: 'ui/exclude',
   ruleColor: 'ui/rule-color',

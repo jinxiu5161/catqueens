@@ -4,7 +4,9 @@ import {
   Component,
   EventTouch,
   Graphics,
+  Label,
   Node,
+  UIOpacity,
   UITransform,
   Vec3,
 } from 'cc';
@@ -14,8 +16,24 @@ import { BOARD_THEME, REGION_COLORS } from './BoardTheme';
 import { hitTestBoard } from './BoardHitTest';
 import { drawCatIcon, drawExcludeIcon } from './CellIcons';
 import { EXCLUDE_DRAW_SEC, excludeCellScale } from './ExcludeDraw';
+import {
+  breatheScale,
+  brokenHeartPose,
+  placeBurstPose,
+  placeHappy,
+  placePopScale,
+  PLACE_FX_SEC,
+  wrongMarkProgress,
+  wrongPhase,
+  wrongTileFill,
+  wrongWhiteProgress,
+  WRONG_FX_SEC,
+  type BrokenHeartPose,
+  type PlaceBurstPose,
+} from './PlaceFx';
+import { drawBrokenHeart } from './WrongPlaceDraw';
 import { presentConflicts } from './ConflictPresenter';
-import { mountUiSlice } from '../UiSpriteMount';
+import { applyUiSlice, mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass, property } = _decorator;
 
@@ -41,7 +59,10 @@ export class BoardView extends Component {
   private pieces: Graphics | null = null;
   private overlay: Graphics | null = null;
   private catLayer: Node | null = null;
+  private fxLayer: Node | null = null;
   private catSprites = new Map<number, Node>();
+  private starNodes = new Map<number, Node>();
+  private plusNodes = new Map<number, Node>();
   private snap: SessionSnapshot | null = null;
   private highlightIndex = -1;
   private hintCells = new Set<number>();
@@ -53,6 +74,16 @@ export class BoardView extends Component {
   /** Elapsed seconds of in-progress exclude draw, keyed by cell index. */
   private excludeAnim = new Map<number, number>();
   private seenBoard: SessionSnapshot['board'] | null = null;
+  private seenLevelId = -1;
+  private seenWrongSeq = 0;
+  private wrongIndex = -1;
+  private wrongElapsed = 0;
+  private wrongActive = false;
+  /** Cells showing the persistent red × after a rejected placement. */
+  private wrongMarks = new Map<number, SessionSnapshot['board'][number]>();
+  private placeAnim = new Map<number, number>();
+  private breathePhase = 0;
+  private suppressPlaceFx = false;
 
   onLoad(): void {
     const ui = this.node.getComponent(UITransform) || this.node.addComponent(UITransform);
@@ -81,6 +112,12 @@ export class BoardView extends Component {
     oNode.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
     this.overlay = oNode.addComponent(Graphics);
     this.node.addChild(oNode);
+
+    const fx = new Node('PlaceFx');
+    fx.layer = this.node.layer;
+    fx.addComponent(UITransform).setContentSize(this.boardSizePx, this.boardSizePx);
+    this.fxLayer = fx;
+    this.node.addChild(fx);
 
     this.node.on(Node.EventType.TOUCH_START, this.onTouchStart, this);
     this.node.on(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
@@ -114,6 +151,11 @@ export class BoardView extends Component {
     this.redrawOverlay();
   }
 
+  /** Tutorial seed placements should appear settled, without the pop. */
+  suppressNextPlaceFx(): void {
+    this.suppressPlaceFx = true;
+  }
+
   /** Kept for input wiring; tap feedback is scale-only (no pending outline). */
   setPendingTap(_index: number | null): void {
     /* no visual */
@@ -139,25 +181,48 @@ export class BoardView extends Component {
   }
 
   update(dt: number): void {
+    this.breathePhase = (this.breathePhase + dt) % 1000;
+    let piecesDirty = false;
+
     if (this.excludeAnim.size > 0) {
-      let dirty = false;
       for (const [idx, t] of this.excludeAnim) {
         const next = t + dt;
-        if (next >= EXCLUDE_DRAW_SEC) {
-          this.excludeAnim.delete(idx);
-        } else {
-          this.excludeAnim.set(idx, next);
-        }
-        dirty = true;
+        if (next >= EXCLUDE_DRAW_SEC) this.excludeAnim.delete(idx);
+        else this.excludeAnim.set(idx, next);
       }
-      if (dirty) {
-        this.redrawBoard();
-        this.redrawPieces();
-      }
+      piecesDirty = true;
     }
-    if (this.coachPointer < 0) return;
-    this.coachPulse = (this.coachPulse + dt) % 1.2;
+
+    if (this.wrongActive) {
+      this.wrongElapsed += dt;
+      if (this.wrongElapsed >= WRONG_FX_SEC) {
+        this.wrongActive = false;
+        if (this.wrongIndex >= 0 && this.snap) {
+          this.wrongMarks.set(this.wrongIndex, this.snap.board[this.wrongIndex] ?? 'EMPTY');
+        }
+      }
+      piecesDirty = true;
+    }
+
+    if (this.placeAnim.size > 0) {
+      for (const [idx, t] of this.placeAnim) {
+        const next = t + dt;
+        if (next >= PLACE_FX_SEC) this.placeAnim.delete(idx);
+        else this.placeAnim.set(idx, next);
+      }
+      piecesDirty = true;
+    }
+
+    this.syncCatPoses();
+    this.syncBurstNodes();
+    if (piecesDirty) {
+      this.redrawBoard();
+      this.redrawPieces();
+    }
     this.redrawOverlay();
+    if (this.coachPointer >= 0) {
+      this.coachPulse = (this.coachPulse + dt) % 1.2;
+    }
   }
 
   /** 0–1 draw progress for an in-flight ×; 1 when complete or idle. */
@@ -174,7 +239,59 @@ export class BoardView extends Component {
     return excludeCellScale(t);
   }
 
+  catVisualScale(index: number): number {
+    const pop = this.placeAnim.get(index);
+    const base = pop == null ? 1 : placePopScale(pop);
+    if (pop != null && pop < PLACE_FX_SEC && pop < 0.22) return base;
+    return base * breatheScale(this.breathePhase);
+  }
+
+  catHappy(index: number): boolean {
+    const t = this.placeAnim.get(index);
+    return t != null && placeHappy(t);
+  }
+
+  wrongTile(index: number): { fill: number; scale: number } | null {
+    if (!this.wrongActive || index !== this.wrongIndex) return null;
+    return wrongTileFill(this.wrongElapsed);
+  }
+
+  wrongWhite(index: number): number {
+    if (!this.wrongActive || index !== this.wrongIndex) return 0;
+    return wrongWhiteProgress(this.wrongElapsed);
+  }
+
+  wrongRed(index: number): number {
+    if (this.wrongActive && index === this.wrongIndex) {
+      return wrongMarkProgress(this.wrongElapsed, false);
+    }
+    return this.wrongMarks.has(index) ? 1 : 0;
+  }
+
+  brokenHeart(index: number): BrokenHeartPose | null {
+    if (!this.wrongActive || index !== this.wrongIndex) return null;
+    return brokenHeartPose(this.wrongElapsed);
+  }
+
+  placeBurst(index: number): PlaceBurstPose | null {
+    const t = this.placeAnim.get(index);
+    if (t == null) return null;
+    return placeBurstPose(t);
+  }
+
   render(snap: SessionSnapshot): void {
+    const levelChanged = snap.level.id !== this.seenLevelId;
+    if (levelChanged) {
+      this.excludeAnim.clear();
+      this.placeAnim.clear();
+      this.wrongMarks.clear();
+      this.wrongActive = false;
+      this.wrongIndex = -1;
+      this.seenWrongSeq = snap.wrongPlaceSeq;
+      this.seenLevelId = snap.level.id;
+      this.seenBoard = null;
+    }
+
     const prev = this.seenBoard;
     this.snap = snap;
     if (prev && prev.length === snap.board.length) {
@@ -184,19 +301,53 @@ export class BoardView extends Component {
         } else if (snap.board[i] !== 'EXCLUDED') {
           this.excludeAnim.delete(i);
         }
+        if (snap.board[i] === 'CAT' && prev[i] !== 'CAT' && !this.suppressPlaceFx) {
+          this.placeAnim.set(i, 0);
+        } else if (snap.board[i] !== 'CAT') {
+          this.placeAnim.delete(i);
+        }
+        const marked = this.wrongMarks.get(i);
+        if (marked != null && snap.board[i] !== marked) this.wrongMarks.delete(i);
       }
-    } else {
+    } else if (!prev) {
       this.excludeAnim.clear();
     }
+    this.suppressPlaceFx = false;
     this.seenBoard = [...snap.board];
+
+    if (snap.wrongPlaceSeq !== this.seenWrongSeq) {
+      this.seenWrongSeq = snap.wrongPlaceSeq;
+      if (snap.lastWrongPlace && snap.lastWrongIndex >= 0) {
+        this.wrongIndex = snap.lastWrongIndex;
+        this.wrongElapsed = 0;
+        this.wrongActive = true;
+        this.wrongMarks.delete(snap.lastWrongIndex);
+      }
+    }
+
     this.redrawBoard();
     this.redrawPieces();
+    this.syncCatPoses();
+    this.syncBurstNodes();
     this.redrawOverlay();
   }
 
   hitTest(localX: number, localY: number): number {
     if (!this.snap) return -1;
     return hitTestBoard(localX, localY, this.snap.level.size, this.boardSizePx);
+  }
+
+  private cellCenter(index: number): { cx: number; cy: number; cell: number } {
+    const size = this.snap!.level.size;
+    const cell = this.boardSizePx / size;
+    const origin = -this.boardSizePx / 2;
+    const r = rowOf(index, size);
+    const c = colOf(index, size);
+    return {
+      cx: origin + c * cell + cell / 2,
+      cy: origin + (size - 1 - r) * cell + cell / 2,
+      cell,
+    };
   }
 
   private redrawBoard(): void {
@@ -219,7 +370,6 @@ export class BoardView extends Component {
     g.roundRect(origin - 12, origin - 12, this.boardSizePx + 24, this.boardSizePx + 24, 20);
     g.stroke();
 
-    const { board } = this.snap;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const idx = r * size + c;
@@ -233,11 +383,18 @@ export class BoardView extends Component {
         const dh = h * scale;
         const dx = x + (w - dw) / 2;
         const dy = y + (h - dh) / 2;
-        // Keep region color under the cat (no green fill); hint stroke is separate.
-        void board;
         g.fillColor = hexColor(REGION_COLORS[region % REGION_COLORS.length]!);
         g.roundRect(dx, dy, dw, dh, Math.max(2, radius * scale));
         g.fill();
+
+        const wrong = this.wrongTile(idx);
+        if (wrong) {
+          const rw = w * wrong.scale;
+          const rh = h * wrong.scale;
+          g.fillColor = hexColor('#F15A4A');
+          g.roundRect(x + (w - rw) / 2, y + (h - rh) / 2, rw, rh, Math.max(2, radius * wrong.scale));
+          g.fill();
+        }
       }
     }
   }
@@ -256,15 +413,33 @@ export class BoardView extends Component {
 
     for (let i = 0; i < size * size; i++) {
       const state = board[i];
-      if (state !== 'CAT' && state !== 'EXCLUDED') continue;
       const r = rowOf(i, size);
       const c = colOf(i, size);
       const cx = origin + c * cell + cell / 2;
       const cy = origin + (size - 1 - r) * cell + cell / 2;
+      const red = this.wrongRed(i);
+      const white = this.wrongWhite(i);
+
       if (state === 'CAT') {
         live.add(i);
         this.ensureCatSprite(i, cx, cy, catSize);
-      } else {
+        continue;
+      }
+
+      if (red > 0) {
+        drawExcludeIcon(g, cx, cy, cell, '#E23B32', red);
+        continue;
+      }
+      if (white > 0) {
+        drawExcludeIcon(g, cx, cy, cell, '#FFFFFF', white);
+        continue;
+      }
+      if (
+        state === 'EXCLUDED' &&
+        white <= 0 &&
+        red <= 0 &&
+        !(this.wrongActive && i === this.wrongIndex)
+      ) {
         const scale = this.excludeTileScale(i);
         drawExcludeIcon(g, cx, cy, cell * scale, undefined, this.excludeDrawProgress(i));
       }
@@ -281,10 +456,7 @@ export class BoardView extends Component {
     for (const idx of live) {
       const spr = this.catSprites.get(idx);
       if (spr?.active) continue;
-      const r = rowOf(idx, size);
-      const c = colOf(idx, size);
-      const cx = origin + c * cell + cell / 2;
-      const cy = origin + (size - 1 - r) * cell + cell / 2;
+      const { cx, cy } = this.cellCenter(idx);
       drawCatIcon(g, cx, cy, cell);
     }
   }
@@ -301,6 +473,93 @@ export class BoardView extends Component {
       if (ui) ui.setContentSize(size, size);
       n.active = true;
     }
+  }
+
+  private syncCatPoses(): void {
+    if (!this.snap) return;
+    const size = this.snap.level.size;
+    const cell = this.boardSizePx / size;
+    const catSize = Math.max(28, cell * 0.78);
+    for (const [idx, node] of this.catSprites) {
+      if (!node.isValid) continue;
+      const scale = this.catVisualScale(idx);
+      node.setScale(scale, scale, 1);
+      applyUiSlice(node, this.catHappy(idx) ? 'placeCatHappy' : 'placeCat', catSize);
+    }
+  }
+
+  private syncBurstNodes(): void {
+    if (!this.fxLayer || !this.snap) return;
+    const live = new Set<number>();
+    for (const [idx, t] of this.placeAnim) {
+      const pose = placeBurstPose(t);
+      if (!pose) continue;
+      live.add(idx);
+      const { cx, cy, cell } = this.cellCenter(idx);
+      if (pose.plusAlpha > 0.02) {
+        const label = this.ensurePlus(idx);
+        label.node.active = true;
+        label.node.setPosition(cx, cy + cell * (0.42 + pose.plusRise), 0);
+        label.color = new Color(255, 255, 255, Math.round(pose.plusAlpha * 255));
+        const op = label.node.getComponent(UIOpacity) || label.node.addComponent(UIOpacity);
+        op.opacity = Math.round(pose.plusAlpha * 255);
+      } else {
+        const plus = this.plusNodes.get(idx);
+        if (plus) plus.active = false;
+      }
+      if (pose.starAlpha > 0.02) {
+        const star = this.ensureStar(idx, cell);
+        star.active = true;
+        star.setPosition(cx, cy + cell * (0.55 + pose.starRise * 1.7), 0);
+        star.setScale(pose.starScale, pose.starScale, 1);
+        const op = star.getComponent(UIOpacity) || star.addComponent(UIOpacity);
+        op.opacity = Math.round(pose.starAlpha * 255);
+      } else {
+        const star = this.starNodes.get(idx);
+        if (star) star.active = false;
+      }
+    }
+    for (const [idx, node] of this.starNodes) {
+      if (!live.has(idx)) node.active = false;
+    }
+    for (const [idx, node] of this.plusNodes) {
+      if (!live.has(idx)) node.active = false;
+    }
+  }
+
+  private ensurePlus(index: number): Label {
+    let node = this.plusNodes.get(index);
+    if (!node || !node.isValid) {
+      node = new Node(`plus-${index}`);
+      node.layer = this.fxLayer!.layer;
+      node.addComponent(UITransform).setContentSize(80, 36);
+      const label = node.addComponent(Label);
+      label.string = '+25';
+      label.fontSize = 26;
+      label.lineHeight = 30;
+      label.isBold = true;
+      label.color = Color.WHITE;
+      label.enableOutline = true;
+      label.outlineColor = new Color(232, 96, 42, 255);
+      label.outlineWidth = 3;
+      label.horizontalAlign = Label.HorizontalAlign.CENTER;
+      label.verticalAlign = Label.VerticalAlign.CENTER;
+      node.addComponent(UIOpacity);
+      this.fxLayer!.addChild(node);
+      this.plusNodes.set(index, node);
+    }
+    return node.getComponent(Label)!;
+  }
+
+  private ensureStar(index: number, cell: number): Node {
+    let node = this.starNodes.get(index);
+    if (!node || !node.isValid) {
+      const size = Math.max(22, cell * 0.42);
+      node = mountUiSlice(this.fxLayer!, 'placeStar', 0, 0, size, `star-${index}`);
+      node.addComponent(UIOpacity);
+      this.starNodes.set(index, node);
+    }
+    return node;
   }
 
   private strokeCell(
@@ -347,6 +606,30 @@ export class BoardView extends Component {
     const strokeW = Math.max(5.5, cell * 0.12);
     /** Teaching tip ring — fixed 4px. */
     const coachStrokeW = 4;
+
+    if (this.wrongActive && this.wrongIndex >= 0) {
+      const heart = this.brokenHeart(this.wrongIndex);
+      if (heart) {
+        const { cx, cy } = this.cellCenter(this.wrongIndex);
+        drawBrokenHeart(g, cx, cy, cell, heart);
+      }
+      const burstTrail = this.placeBurst(this.wrongIndex);
+      void burstTrail;
+    }
+
+    for (const [idx] of this.placeAnim) {
+      const pose = this.placeBurst(idx);
+      if (!pose || pose.starAlpha <= 0.05) continue;
+      const { cx, cy, cell: c } = this.cellCenter(idx);
+      const y1 = cy + c * 0.55;
+      const y2 = cy + c * (0.55 + pose.starRise * 1.7);
+      g.strokeColor = new Color(255, 214, 90, Math.round(pose.starAlpha * 180));
+      g.lineWidth = Math.max(3, c * 0.06);
+      g.lineCap = Graphics.LineCap.ROUND;
+      g.moveTo(cx, y1);
+      g.lineTo(cx, y2);
+      g.stroke();
+    }
 
     // Coach rings/hand only — black veil is TechniqueGuidePanel (not tile tint).
     if (this.coachFocus.size > 0 || this.coachTargets.size > 0) {

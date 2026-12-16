@@ -259,6 +259,7 @@ export class GameController extends Component {
     if (!isEmpty) return;
 
     if (plan.prePlaceCats.length) {
+      this.boardView.suppressNextPlaceFx();
       this.session.seedTutorialCats(plan.prePlaceCats);
     }
 
@@ -462,6 +463,17 @@ export class GameController extends Component {
     this.techniqueGuide = guideNode.addComponent(TechniqueGuidePanel);
     this.techniqueGuide.setExcludeProgress((i) => this.boardView.excludeDrawProgress(i));
     this.techniqueGuide.setExcludeScale((i) => this.boardView.excludeTileScale(i));
+    this.techniqueGuide.setCatPose(
+      (i) => this.boardView.catVisualScale(i),
+      (i) => this.boardView.catHappy(i),
+    );
+    this.techniqueGuide.setWrongFx({
+      tile: (i) => this.boardView.wrongTile(i),
+      white: (i) => this.boardView.wrongWhite(i),
+      red: (i) => this.boardView.wrongRed(i),
+      heart: (i) => this.boardView.brokenHeart(i),
+    });
+    this.techniqueGuide.setPlaceBurst((i) => this.boardView.placeBurst(i));
     root.addChild(guideNode);
   }
 

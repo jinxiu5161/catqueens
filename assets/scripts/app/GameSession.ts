@@ -48,6 +48,10 @@ export interface SessionSnapshot {
   levelFailed: boolean;
   /** Last action was a rejected (wrong) cat placement. */
   lastWrongPlace: boolean;
+  /** Cell of the last rejected placement; -1 when the last action was not a wrong place. */
+  lastWrongIndex: number;
+  /** Increments on every rejected placement so the board can replay the FX. */
+  wrongPlaceSeq: number;
   /** True when start() was refused due to no stamina. */
   noStamina: boolean;
 }
@@ -72,6 +76,8 @@ export class GameSession {
   private needsRevive = false;
   private levelFailed = false;
   private lastWrongPlace = false;
+  private lastWrongIndex = -1;
+  private wrongPlaceSeq = 0;
   private noStamina = false;
   private hintsUsedThisLevel = 0;
   private listeners = new Set<SessionListener>();
@@ -97,7 +103,7 @@ export class GameSession {
     this.eliteFailed = false;
     this.needsRevive = false;
     this.levelFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.noStamina = false;
     this.hintsUsedThisLevel = 0;
 
@@ -188,7 +194,7 @@ export class GameSession {
   /** Apply a single-cell toggle for tap (EMPTY <-> EXCLUDED). CAT ignored. */
   applyTap(index: number): SessionSnapshot {
     if (!this.canAcceptInput() || !this.inBounds(index)) return this.emit();
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     const cur = this.board[index]!;
     if (cur === 'CAT') return this.emit();
     const next: CellState = cur === 'EMPTY' ? 'EXCLUDED' : 'EMPTY';
@@ -206,7 +212,7 @@ export class GameSession {
    */
   applyDoubleTap(index: number): SessionSnapshot {
     if (!this.canAcceptInput() || !this.inBounds(index)) return this.emit();
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     const cur = this.board[index]!;
 
     if (cur === 'CAT') {
@@ -228,7 +234,7 @@ export class GameSession {
     if (this.mode === 'strict') {
       // Rule conflict OR cats-only unsolvable (ignores EXCLUDED notes) → wrong place
       if (!validation.isValidSoFar || this.areCatsUnsolvable(afterBoard)) {
-        return this.penalizeWrongPlace();
+        return this.penalizeWrongPlace(index);
       }
     }
 
@@ -273,7 +279,7 @@ export class GameSession {
     else return this.emit();
 
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     return this.emit();
   }
 
@@ -324,7 +330,7 @@ export class GameSession {
     this.redoStack.push(cmd);
     this.save.stats.undos += 1;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.persistRun();
     return this.emit();
   }
@@ -366,7 +372,7 @@ export class GameSession {
     this.redoStack = [];
     this.won = false;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.lastHint = null;
     this.persistRun();
     return this.emit();
@@ -387,7 +393,7 @@ export class GameSession {
     this.hearts = GameConfig.heartsAfterRevive;
     this.needsRevive = false;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.bumpAdDayEliteRetry();
     this.persistRun();
     return this.emit();
@@ -406,8 +412,15 @@ export class GameSession {
     return this.start(this.level.id, this.save);
   }
 
-  private penalizeWrongPlace(): SessionSnapshot {
+  private clearWrongPlace(): void {
+    this.lastWrongPlace = false;
+    this.lastWrongIndex = -1;
+  }
+
+  private penalizeWrongPlace(index: number): SessionSnapshot {
     this.lastWrongPlace = true;
+    this.lastWrongIndex = index;
+    this.wrongPlaceSeq += 1;
     this.eliteFailed = true;
     this.save.stats.eliteFailures += 1;
     this.hearts = Math.max(0, this.hearts - 1);
@@ -457,7 +470,7 @@ export class GameSession {
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
 
     const validation = puzzleValidator.validateBoard(this.level, catsFromBoard(this.board));
     if (validation.isSolved) {
@@ -550,6 +563,8 @@ export class GameSession {
       needsRevive: this.needsRevive,
       levelFailed: this.levelFailed,
       lastWrongPlace: this.lastWrongPlace,
+      lastWrongIndex: this.lastWrongIndex,
+      wrongPlaceSeq: this.wrongPlaceSeq,
       noStamina: this.noStamina,
     };
   }

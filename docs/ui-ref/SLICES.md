@@ -8,6 +8,8 @@
 | `progress-cat.png` | `24:906` | 放置进度左侧猫 |
 | `piece-cat.png` | `24:924` | 棋盘猫棋子（旧） |
 | `place-cat.png` | `24:3` | 棋盘放猫图标（当前） |
+| `place-cat-happy.png` | 由 `24:3` 改嘴 | 放对瞬间的开心脸 |
+| `place-star.png` | 生成 | 放对后升起的黄星 |
 | `heart.png` | `21:70` | 红心 |
 | `exclude.png` | `21:159` | 排除 × |
 | `rule-color.png` | `24:838` | 规则：色区 |

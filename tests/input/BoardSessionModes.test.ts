@@ -61,6 +61,8 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     const snap = session.applyDoubleTap(WRONG_CELL);
     expect(snap.board[WRONG_CELL]).toBe('EMPTY');
     expect(snap.lastWrongPlace).toBe(true);
+    expect(snap.lastWrongIndex).toBe(WRONG_CELL);
+    expect(snap.wrongPlaceSeq).toBe(1);
     expect(snap.hearts).toBe(GameConfig.heartsPerLevel - 1);
     expect(snap.needsRevive).toBe(false);
     expect(snap.currentStateUnsolvable).toBe(false);
@@ -71,6 +73,7 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     const snap = session.applyDoubleTap(SOLUTION_CELL);
     expect(snap.board[SOLUTION_CELL]).toBe('CAT');
     expect(snap.lastWrongPlace).toBe(false);
+    expect(snap.lastWrongIndex).toBe(-1);
     expect(snap.hearts).toBe(GameConfig.heartsPerLevel);
   });
 

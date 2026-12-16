@@ -5,6 +5,7 @@ import {
   Graphics,
   Label,
   Node,
+  UIOpacity,
   UITransform,
   view,
 } from 'cc';
@@ -13,7 +14,12 @@ import type { CoachStep } from '../../core/level/TechniqueCoach';
 import { BOARD_THEME, REGION_COLORS } from '../board/BoardTheme';
 import { drawCatIcon, drawExcludeIcon } from '../board/CellIcons';
 import { colOf, rowOf } from '../../core/puzzle/PuzzleTypes';
-import { mountUiSlice } from '../UiSpriteMount';
+import {
+  type BrokenHeartPose,
+  type PlaceBurstPose,
+} from '../board/PlaceFx';
+import { drawBrokenHeart } from '../board/WrongPlaceDraw';
+import { applyUiSlice, mountUiSlice } from '../UiSpriteMount';
 
 const { ccclass } = _decorator;
 
@@ -45,7 +51,10 @@ export class TechniqueGuidePanel extends Component {
   private peekGfx: Graphics | null = null;
   private chromeGfx: Graphics | null = null;
   private peekCats: Node | null = null;
+  private peekFx: Node | null = null;
   private catSprites = new Map<number, Node>();
+  private starNodes = new Map<number, Node>();
+  private plusNodes = new Map<number, Node>();
   private bubble: Node | null = null;
   private chipHost: Node | null = null;
   private bodyLabel: Label | null = null;
@@ -56,6 +65,13 @@ export class TechniqueGuidePanel extends Component {
   private pulse = 0;
   private excludeProgress: (index: number) => number = () => 1;
   private excludeScale: (index: number) => number = () => 1;
+  private catScale: (index: number) => number = () => 1;
+  private catHappy: (index: number) => boolean = () => false;
+  private wrongTile: (index: number) => { fill: number; scale: number } | null = () => null;
+  private wrongWhite: (index: number) => number = () => 0;
+  private wrongRed: (index: number) => number = () => 0;
+  private brokenHeart: (index: number) => BrokenHeartPose | null = () => null;
+  private placeBurst: (index: number) => PlaceBurstPose | null = () => null;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -82,6 +98,12 @@ export class TechniqueGuidePanel extends Component {
     peekCats.addComponent(UITransform).setContentSize(visible.width, visible.height);
     this.root.addChild(peekCats);
     this.peekCats = peekCats;
+
+    const peekFx = new Node('SpotlightFx');
+    peekFx.layer = this.node.layer;
+    peekFx.addComponent(UITransform).setContentSize(visible.width, visible.height);
+    this.root.addChild(peekFx);
+    this.peekFx = peekFx;
 
     // Tip stroke + hand above cat sprites.
     const chromeNode = new Node('SpotlightChrome');
@@ -143,6 +165,30 @@ export class TechniqueGuidePanel extends Component {
 
   setExcludeScale(getter: (index: number) => number): void {
     this.excludeScale = getter;
+  }
+
+  setCatPose(
+    scale: (index: number) => number,
+    happy: (index: number) => boolean,
+  ): void {
+    this.catScale = scale;
+    this.catHappy = happy;
+  }
+
+  setWrongFx(opts: {
+    tile: (index: number) => { fill: number; scale: number } | null;
+    white: (index: number) => number;
+    red: (index: number) => number;
+    heart: (index: number) => BrokenHeartPose | null;
+  }): void {
+    this.wrongTile = opts.tile;
+    this.wrongWhite = opts.white;
+    this.wrongRed = opts.red;
+    this.brokenHeart = opts.heart;
+  }
+
+  setPlaceBurst(getter: (index: number) => PlaceBurstPose | null): void {
+    this.placeBurst = getter;
   }
 
   update(dt: number): void {
@@ -249,6 +295,7 @@ export class TechniqueGuidePanel extends Component {
     this.spotlight = [];
     this.pointerIndex = -1;
     this.clearCatSprites();
+    this.clearBurstNodes();
     if (this.peekGfx) this.peekGfx.clear();
     if (this.chromeGfx) this.chromeGfx.clear();
     if (this.root) this.root.active = false;
@@ -257,6 +304,13 @@ export class TechniqueGuidePanel extends Component {
   private clearCatSprites(): void {
     for (const n of this.catSprites.values()) n.destroy();
     this.catSprites.clear();
+  }
+
+  private clearBurstNodes(): void {
+    for (const n of this.starNodes.values()) n.destroy();
+    for (const n of this.plusNodes.values()) n.destroy();
+    this.starNodes.clear();
+    this.plusNodes.clear();
   }
 
   isVisible(): boolean {
@@ -311,6 +365,7 @@ export class TechniqueGuidePanel extends Component {
     chrome.clear();
     if (this.spotlight.length === 0) {
       this.clearCatSprites();
+      this.clearBurstNodes();
       return;
     }
 
@@ -345,6 +400,15 @@ export class TechniqueGuidePanel extends Component {
       tiles.roundRect(dx, dy, dw, dh, Math.max(2, radius * scale));
       tiles.fill();
 
+      const wrong = this.wrongTile(spot.index);
+      if (wrong) {
+        const rw = w * wrong.scale;
+        const rh = h * wrong.scale;
+        tiles.fillColor = hex('#F15A4A');
+        tiles.roundRect(tileX + (w - rw) / 2, tileY + (h - rh) / 2, rw, rh, Math.max(2, radius * wrong.scale));
+        tiles.fill();
+      }
+
       if (spot.state === 'CAT') {
         liveCats.add(spot.index);
         this.ensurePeekCat(spot.index, cx, cy, catSize);
@@ -352,16 +416,40 @@ export class TechniqueGuidePanel extends Component {
         if (!spr?.active) {
           drawCatIcon(tiles, cx, cy, cell);
         }
-      } else if (spot.state === 'EXCLUDED') {
-        drawExcludeIcon(
-          tiles,
-          cx,
-          cy,
-          cell * scale,
-          undefined,
-          this.excludeProgress(spot.index),
-        );
+      } else {
+        const red = this.wrongRed(spot.index);
+        const white = this.wrongWhite(spot.index);
+        if (red > 0) {
+          drawExcludeIcon(tiles, cx, cy, cell, '#E23B32', red);
+        } else if (white > 0) {
+          drawExcludeIcon(tiles, cx, cy, cell, '#FFFFFF', white);
+        } else if (spot.state === 'EXCLUDED' && red <= 0 && white <= 0 && !wrong) {
+          drawExcludeIcon(
+            tiles,
+            cx,
+            cy,
+            cell * scale,
+            undefined,
+            this.excludeProgress(spot.index),
+          );
+        }
       }
+
+      const heart = this.brokenHeart(spot.index);
+      if (heart) drawBrokenHeart(chrome, cx, cy, cell, heart);
+
+      const burst = this.placeBurst(spot.index);
+      if (burst && burst.starAlpha > 0.05) {
+        const y1 = cy + cell * 0.55;
+        const y2 = cy + cell * (0.55 + burst.starRise * 1.7);
+        tiles.strokeColor = new Color(255, 214, 90, Math.round(burst.starAlpha * 180));
+        tiles.lineWidth = Math.max(3, cell * 0.06);
+        tiles.lineCap = Graphics.LineCap.ROUND;
+        tiles.moveTo(cx, y1);
+        tiles.lineTo(cx, y2);
+        tiles.stroke();
+      }
+      this.syncPeekBurst(spot.index, cx, cy, cell, burst);
 
       if (spot.isTarget) {
         chrome.strokeColor = hex(BOARD_THEME.hint);
@@ -382,7 +470,19 @@ export class TechniqueGuidePanel extends Component {
       if (!liveCats.has(idx)) {
         node.destroy();
         this.catSprites.delete(idx);
+      } else {
+        const scaleNow = this.catScale(idx);
+        node.setScale(scaleNow, scaleNow, 1);
+        applyUiSlice(node, this.catHappy(idx) ? 'placeCatHappy' : 'placeCat', catSize);
       }
+    }
+
+    const liveBurst = new Set(this.spotlight.map((s) => s.index));
+    for (const [idx, node] of this.starNodes) {
+      if (!liveBurst.has(idx) || !this.placeBurst(idx)) node.active = false;
+    }
+    for (const [idx, node] of this.plusNodes) {
+      if (!liveBurst.has(idx) || !this.placeBurst(idx)) node.active = false;
     }
 
     if (this.pointerIndex >= 0) {
@@ -401,6 +501,70 @@ export class TechniqueGuidePanel extends Component {
       const ui = n.getComponent(UITransform);
       if (ui) ui.setContentSize(size, size);
       n.active = true;
+    }
+  }
+
+  private syncPeekBurst(
+    index: number,
+    cx: number,
+    cy: number,
+    cell: number,
+    pose: PlaceBurstPose | null,
+  ): void {
+    if (!this.peekFx) return;
+    if (!pose) {
+      const star = this.starNodes.get(index);
+      const plus = this.plusNodes.get(index);
+      if (star) star.active = false;
+      if (plus) plus.active = false;
+      return;
+    }
+    if (pose.plusAlpha > 0.02) {
+      let node = this.plusNodes.get(index);
+      if (!node || !node.isValid) {
+        node = new Node(`peek-plus-${index}`);
+        node.layer = this.peekFx.layer;
+        node.addComponent(UITransform).setContentSize(80, 36);
+        const label = node.addComponent(Label);
+        label.string = '+25';
+        label.fontSize = 26;
+        label.lineHeight = 30;
+        label.isBold = true;
+        label.enableOutline = true;
+        label.outlineColor = new Color(232, 96, 42, 255);
+        label.outlineWidth = 3;
+        label.horizontalAlign = Label.HorizontalAlign.CENTER;
+        label.verticalAlign = Label.VerticalAlign.CENTER;
+        node.addComponent(UIOpacity);
+        this.peekFx.addChild(node);
+        this.plusNodes.set(index, node);
+      }
+      node.active = true;
+      node.setPosition(cx, cy + cell * (0.42 + pose.plusRise), 0);
+      const label = node.getComponent(Label);
+      if (label) label.color = new Color(255, 255, 255, 255);
+      const op = node.getComponent(UIOpacity) || node.addComponent(UIOpacity);
+      op.opacity = Math.round(pose.plusAlpha * 255);
+    } else {
+      const plus = this.plusNodes.get(index);
+      if (plus) plus.active = false;
+    }
+
+    if (pose.starAlpha > 0.02) {
+      let star = this.starNodes.get(index);
+      if (!star || !star.isValid) {
+        star = mountUiSlice(this.peekFx, 'placeStar', cx, cy, Math.max(22, cell * 0.42), `peek-star-${index}`);
+        star.addComponent(UIOpacity);
+        this.starNodes.set(index, star);
+      }
+      star.active = true;
+      star.setPosition(cx, cy + cell * (0.55 + pose.starRise * 1.7), 0);
+      star.setScale(pose.starScale, pose.starScale, 1);
+      const op = star.getComponent(UIOpacity) || star.addComponent(UIOpacity);
+      op.opacity = Math.round(pose.starAlpha * 255);
+    } else {
+      const star = this.starNodes.get(index);
+      if (star) star.active = false;
     }
   }
 

@@ -12,6 +12,7 @@ import { i18n } from '../../core/localization/I18n';
 import { BOARD_THEME } from '../board/BoardTheme';
 import { GAME_UI } from '../GameLayout';
 import { mountUiSlice } from '../UiSpriteMount';
+import { strokeEmptyHeart } from '../board/WrongPlaceDraw';
 
 const { ccclass } = _decorator;
 
@@ -165,16 +166,13 @@ export class GameHUD extends Component {
   }
 
   private syncHearts(hearts: number, max: number): void {
-    const n = Math.max(0, Math.min(this.heartIcons.length, hearts, max));
-    const { startX, show } = this.heartPillMetrics(n);
+    const slots = Math.max(0, Math.min(this.heartIcons.length, max));
+    const filled = Math.max(0, Math.min(slots, hearts));
+    const { startX } = this.heartPillMetrics(slots);
     for (let i = 0; i < this.heartIcons.length; i++) {
       const node = this.heartIcons[i]!;
-      if (i < show) {
-        node.active = true;
-        node.setPosition(startX + i * (GAME_UI.heartSize + GAME_UI.heartGap), GAME_UI.brandY, 0);
-      } else {
-        node.active = false;
-      }
+      node.setPosition(startX + i * (GAME_UI.heartSize + GAME_UI.heartGap), GAME_UI.brandY, 0);
+      node.active = i < filled;
     }
   }
 
@@ -186,12 +184,22 @@ export class GameHUD extends Component {
     const W = GAME_UI.contentW;
 
     // Hearts pill — icons centered inside
-    const { pillW, pillX } = this.heartPillMetrics(Math.max(0, snap.hearts));
+    const slots = Math.max(snap.heartsMax, this.heartIcons.length);
+    const { pillW, pillX, startX } = this.heartPillMetrics(slots);
     const pillH = GAME_UI.heartsPillH;
     const pillY = GAME_UI.brandY - pillH / 2;
     g.fillColor = hex(BOARD_THEME.heartPill);
     g.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
     g.fill();
+    const lostFrom = Math.max(0, snap.hearts);
+    for (let i = lostFrom; i < slots; i++) {
+      strokeEmptyHeart(
+        g,
+        startX + i * (GAME_UI.heartSize + GAME_UI.heartGap),
+        GAME_UI.brandY,
+        GAME_UI.heartSize,
+      );
+    }
 
     // Difficulty badge behind label
     if (snap.level.difficultyLabel) {
