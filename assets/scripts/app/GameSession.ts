@@ -68,6 +68,8 @@ export interface SessionSnapshot {
   wrongPlaceSeq: number;
   /** True when start() was refused due to no stamina. */
   noStamina: boolean;
+  /** Increments when a fresh attempt begins, so the board can drop leftover marks. */
+  attemptSeq: number;
 }
 
 export type SessionListener = (snap: SessionSnapshot) => void;
@@ -98,6 +100,7 @@ export class GameSession {
   private heartsUsed = 0;
   private clearStars = 0;
   private staminaReward = 0;
+  private attemptSeq = 0;
   private listeners = new Set<SessionListener>();
   private save!: SaveDataV1;
 
@@ -173,6 +176,7 @@ export class GameSession {
         this.heartsUsed = 0;
         this.noStamina = true;
         this.levelFailed = true;
+        this.attemptSeq += 1;
         saveService.save(this.save);
         return this.emit();
       }
@@ -186,6 +190,7 @@ export class GameSession {
       this.board = emptyBoard(level.size);
       this.hearts = GameConfig.heartsPerLevel;
       this.revivesUsed = 0;
+      this.attemptSeq += 1;
     }
     this.save.levelAttempt = { levelId, fails: this.levelFails };
 
@@ -469,8 +474,10 @@ export class GameSession {
     return this.emit();
   }
 
-  /** Retry current level after failure (requires stamina). */
+  /** Retry current level after failure (requires stamina). Never restores the failed board. */
   retryLevel(): SessionSnapshot {
+    this.save.currentRun = undefined;
+    this.board = emptyBoard(this.level.size);
     return this.start(this.level.id, this.save);
   }
 
@@ -665,6 +672,7 @@ export class GameSession {
       lastWrongIndex: this.lastWrongIndex,
       wrongPlaceSeq: this.wrongPlaceSeq,
       noStamina: this.noStamina,
+      attemptSeq: this.attemptSeq,
     };
   }
 

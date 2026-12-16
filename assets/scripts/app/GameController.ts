@@ -184,11 +184,6 @@ export class GameController extends Component {
       onRetry: () => this.retryFromFail(),
       onHome: () => SceneRouter.load('MainMenu'),
       onBuy: () => void this.buyStamina(),
-      onLeaderboard: () => {
-        void platformService.submitLeaderboard('level_progress', this.session.getSave().progress.maxUnlockedLevel);
-        this.message = i18n.t('fail.leaderboard_stub');
-        this.hud.render(this.session.getSnapshot(), this.message);
-      },
     });
 
     const save = saveService.load();

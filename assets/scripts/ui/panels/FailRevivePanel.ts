@@ -21,7 +21,6 @@ export interface FailReviveHandlers {
   onRetry: () => void;
   onHome: () => void;
   onBuy: () => void;
-  onLeaderboard: () => void;
 }
 
 function hex(c: string): Color {
@@ -44,6 +43,7 @@ export class FailRevivePanel extends Component {
   private reviveBtn: Node | null = null;
   private retryCost: Label | null = null;
   private reviveReward: Label | null = null;
+  private buyBtn: Node | null = null;
 
   onLoad(): void {
     const visible = view.getVisibleSize();
@@ -98,15 +98,16 @@ export class FailRevivePanel extends Component {
     this.setBtn(this.reviveBtn, `▶  ${i18n.t('fail.revive')}`, '#6B4A12', 8);
     this.reviveReward = this.label(this.reviveBtn, 'Reward', 0, -28, 20, true, 280, '#6B4A12');
 
-    this.mkButton(this.card, 'Home', -175, -450, 280, 84, '#FFFDF8', '#C4A484', () =>
+    this.buyBtn = this.mkButton(this.card, 'BuyPack', 0, -180, 620, 108, '#3CB86A', '#2E9A56', () =>
+      this.handlers?.onBuy(),
+    );
+    this.setBtn(this.buyBtn, i18n.t('stamina.buy'), '#FFFFFF', 12);
+    this.label(this.buyBtn, 'Price', 0, -28, 20, true, 220, '#E8FFE8').string = i18n.t('stamina.buy_price');
+
+    this.mkButton(this.card, 'Home', 0, -450, 320, 84, '#FFFDF8', '#C4A484', () =>
       this.handlers?.onHome(),
     );
     this.setBtn(this.card.getChildByName('Home'), i18n.t('btn.home'), '#6B4A32', 0);
-
-    this.mkButton(this.card, 'Board', 175, -450, 280, 84, '#FFFDF8', '#C4A484', () =>
-      this.handlers?.onLeaderboard(),
-    );
-    this.setBtn(this.card.getChildByName('Board'), i18n.t('fail.leaderboard'), '#6B4A32', 0);
 
     this.root.active = false;
   }
@@ -139,6 +140,7 @@ export class FailRevivePanel extends Component {
       this.retryCost.string = canRetry ? `⚡ -${GameConfig.staminaCostOnStart}` : '';
     }
     if (this.retryBtn && !canRetry) this.retryBtn.active = false;
+    if (this.buyBtn) this.buyBtn.active = !canRetry;
 
     const revivesLeft = Math.max(0, snap.maxRevives - snap.revivesUsed);
     const canRevive = snap.needsRevive && revivesLeft > 0;

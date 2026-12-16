@@ -149,6 +149,24 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     expect(snap.levelFailed).toBe(true);
   });
 
+  it('retry clears exclude marks and starts a new attempt', () => {
+    const session = freshSession(false);
+    let snap = session.applyTap(2);
+    snap = session.applyTap(3);
+    expect(snap.board[2]).toBe('EXCLUDED');
+    expect(snap.board[3]).toBe('EXCLUDED');
+    session.applyDoubleTap(WRONG_CELL);
+    session.applyDoubleTap(WRONG_CELL);
+    snap = session.giveUp();
+    expect(snap.levelFailed).toBe(true);
+    expect(snap.board[2]).toBe('EXCLUDED');
+    const before = snap.attemptSeq;
+    snap = session.retryLevel();
+    expect(snap.levelFailed).toBe(false);
+    expect(snap.attemptSeq).toBe(before + 1);
+    expect(snap.board.every((cell) => cell === 'EMPTY')).toBe(true);
+  });
+
   it('blocks start when stamina is 0', () => {
     const session = freshSession(false, 0);
     const snap = session.getSnapshot();

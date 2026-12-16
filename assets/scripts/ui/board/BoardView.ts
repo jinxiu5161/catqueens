@@ -76,6 +76,7 @@ export class BoardView extends Component {
   private excludeAnim = new Map<number, number>();
   private seenBoard: SessionSnapshot['board'] | null = null;
   private seenLevelId = -1;
+  private seenAttemptSeq = -1;
   private seenWrongSeq = 0;
   private wrongIndex = -1;
   private wrongElapsed = 0;
@@ -287,7 +288,8 @@ export class BoardView extends Component {
 
   render(snap: SessionSnapshot): void {
     const levelChanged = snap.level.id !== this.seenLevelId;
-    if (levelChanged) {
+    const attemptChanged = snap.attemptSeq !== this.seenAttemptSeq;
+    if (levelChanged || attemptChanged) {
       this.excludeAnim.clear();
       this.placeAnim.clear();
       this.wrongMarks.clear();
@@ -295,6 +297,7 @@ export class BoardView extends Component {
       this.wrongIndex = -1;
       this.seenWrongSeq = snap.wrongPlaceSeq;
       this.seenLevelId = snap.level.id;
+      this.seenAttemptSeq = snap.attemptSeq;
       this.seenBoard = null;
     }
 
