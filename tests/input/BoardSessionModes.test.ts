@@ -127,10 +127,15 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     let snap = session.applyDoubleTap(WRONG_CELL);
     expect(snap.needsRevive).toBe(true);
 
+    const staminaBeforeRevive = snap.stamina;
+    const ticketsBefore = snap.tickets;
     snap = await session.reviveWithAd();
     expect(snap.needsRevive).toBe(false);
     expect(snap.hearts).toBe(GameConfig.heartsAfterRevive);
     expect(snap.revivesUsed).toBe(1);
+    // Revive restores hearts only. The reference stamina/coin chips are not product rewards.
+    expect(snap.stamina).toBe(staminaBeforeRevive);
+    expect(snap.tickets).toBe(ticketsBefore);
 
     session.applyDoubleTap(WRONG_CELL);
     snap = session.applyDoubleTap(WRONG_CELL);

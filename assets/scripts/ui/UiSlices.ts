@@ -14,6 +14,8 @@ export const UI_SLICES = {
   placeCatBlink: 'ui/place-cat-blink',
   /** Open-mouth smile used at the peak of a correct placement. */
   placeCatHappy: 'ui/place-cat-happy',
+  /** Sad crowned cat for the fail / revive modal. */
+  failCat: 'ui/fail-cat',
   /** Yellow star that rises after a correct placement. */
   placeStar: 'ui/place-star',
   heart: 'ui/heart',

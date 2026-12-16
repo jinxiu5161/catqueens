@@ -12,6 +12,7 @@
 | `place-cat.png` | 生成 | 棋盘放猫，写实透明底 |
 | `place-cat-blink.png` | 生成 | 放猫眨眼帧 |
 | `place-cat-happy.png` | 生成 | 放对瞬间的开心脸 |
+| `fail-cat.png` | 生成 | 失败弹窗伤心猫，透明底 |
 | `place-star.png` | 生成 | 放对后升起的黄星 |
 | `heart.png` | `21:70` | 红心 |
 | `exclude.png` | `21:159` | 排除 × |

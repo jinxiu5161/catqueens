@@ -181,17 +181,13 @@ export class GameController extends Component {
 
     this.failPanel.setHandlers({
       onReviveAd: () => void this.handleReviveAd(),
-      onGiveUp: () => {
-        this.message = '';
-        this.session.giveUp();
-      },
-      onRetry: () => {
-        this.message = '';
-        this.boardView.setHintCells([]);
-        this.actionBar.setApplyVisible(false);
-        const snap = this.session.retryLevel();
-        this.message = this.defaultTipFor(snap);
-        this.maybeStartTechniqueCoach(snap.level.id);
+      onRetry: () => this.retryFromFail(),
+      onHome: () => SceneRouter.load('MainMenu'),
+      onBuy: () => void this.buyStamina(),
+      onLeaderboard: () => {
+        void platformService.submitLeaderboard('level_progress', this.session.getSave().progress.maxUnlockedLevel);
+        this.message = i18n.t('fail.leaderboard_stub');
+        this.hud.render(this.session.getSnapshot(), this.message);
       },
     });
 
@@ -240,6 +236,18 @@ export class GameController extends Component {
     } finally {
       this.buyBusy = false;
     }
+  }
+
+  /** Retry from the fail prompt. A revive prompt ends the attempt first, then spends stamina on the new start. */
+  private retryFromFail(): void {
+    this.message = '';
+    this.boardView.setHintCells([]);
+    this.actionBar.setApplyVisible(false);
+    if (this.session.getSnapshot().needsRevive) this.session.giveUp();
+    const snap = this.session.retryLevel();
+    this.message = this.defaultTipFor(snap);
+    this.maybeStartTechniqueCoach(snap.level.id);
+    this.onSession(snap);
   }
 
   private async handleReviveAd(): Promise<void> {
