@@ -16,15 +16,24 @@ export interface SaveDataV1 {
     updatedAt: number;
     hearts?: number;
     revivesUsed?: number;
+    /** Failed attempts already counted toward this level's star rating. */
+    fails?: number;
+  };
+  /** Survives a failed attempt so retries of the same level keep the star count. */
+  levelAttempt?: {
+    levelId: number;
+    fails: number;
   };
   economy: {
     tickets: number;
     pendingTicketRewards: number;
     rewardedLevelMilestones: number[];
     rewardedAchievementIds: string[];
-    /** Current stamina (lives for starting / failing levels). */
+    /** Current stamina. Spent when a fresh level attempt starts. */
     stamina: number;
     staminaMax: number;
+    /** Epoch ms when the current regen hour started. */
+    staminaRegenAt: number;
   };
   collection: {
     unlockedCatIds: string[];
@@ -76,6 +85,7 @@ export function createDefaultSave(): SaveDataV1 {
       rewardedAchievementIds: [],
       stamina: GameConfig.staminaMax,
       staminaMax: GameConfig.staminaMax,
+      staminaRegenAt: Date.now(),
     },
     collection: {
       unlockedCatIds: ['cat_01'],

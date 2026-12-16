@@ -8,6 +8,14 @@ export const GameConfig = {
   heartsAfterRevive: 2,
   /** Stamina pool. */
   staminaMax: 5,
-  /** Stamina consumed when hearts run out and player does not revive. */
-  staminaCostOnFail: 1,
+  /** Stamina consumed when starting a fresh level attempt or the next level. */
+  staminaCostOnStart: 1,
+  /** Kept for older copy; fail itself no longer spends stamina. */
+  staminaCostOnFail: 0,
+  /** One stamina regenerates after this many milliseconds. */
+  staminaRegenMs: 60 * 60 * 1000,
+  /** Preview IAP product. Real store billing is not wired. */
+  staminaPackProductId: 'preview.stamina.pack5',
+  staminaPackAmount: 5,
+  staminaPackPriceUsd: 1,
 } as const;

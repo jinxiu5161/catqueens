@@ -1,3 +1,5 @@
+import { applyStaminaRegen } from '../meta/StaminaClock';
+import { GameConfig } from '../meta/GameConfig';
 import { createDefaultSave, type SaveDataV1 } from './SaveTypes';
 import type { StorageAdapter } from './StorageAdapter';
 import { MemoryStorageAdapter } from './StorageAdapter';
@@ -73,9 +75,17 @@ export class SaveService {
       0,
       Math.min(PENDING_TICKET_CAP, next.economy.pendingTicketRewards | 0),
     );
-    const staminaMax = Math.max(1, next.economy.staminaMax | 0);
-    next.economy.staminaMax = staminaMax;
-    next.economy.stamina = Math.max(0, Math.min(staminaMax, next.economy.stamina | 0));
+    next.economy.staminaMax = GameConfig.staminaMax;
+    const regen = applyStaminaRegen(
+      {
+        stamina: next.economy.stamina | 0,
+        staminaMax: next.economy.staminaMax,
+        staminaRegenAt: next.economy.staminaRegenAt,
+      },
+      Date.now(),
+    );
+    next.economy.stamina = regen.stamina;
+    next.economy.staminaRegenAt = regen.staminaRegenAt;
     if (next.currentRun) {
       next.currentRun.cells = next.currentRun.cells.map((c) =>
         c === 'EMPTY' || c === 'EXCLUDED' || c === 'CAT' ? c : 'EMPTY',

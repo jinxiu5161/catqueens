@@ -102,9 +102,11 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     expect(snap.needsRevive).toBe(false);
   });
 
-  it('strict: hearts deplete then needsRevive; giveUp consumes stamina', () => {
+  it('strict: start spends stamina; giveUp does not spend again', () => {
     const session = freshSession(false);
-    let snap = session.applyDoubleTap(WRONG_CELL); // heart 1
+    let snap = session.getSnapshot();
+    expect(snap.stamina).toBe(GameConfig.staminaMax - GameConfig.staminaCostOnStart);
+    snap = session.applyDoubleTap(WRONG_CELL); // heart 1
     expect(snap.hearts).toBe(1);
     snap = session.applyDoubleTap(WRONG_CELL); // heart 0 → revive
     expect(snap.hearts).toBe(0);
@@ -115,7 +117,8 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     snap = session.giveUp();
     expect(snap.needsRevive).toBe(false);
     expect(snap.levelFailed).toBe(true);
-    expect(snap.stamina).toBe(staminaBefore - GameConfig.staminaCostOnFail);
+    expect(snap.stamina).toBe(staminaBefore);
+    expect(snap.levelFails).toBe(1);
   });
 
   it('strict: reviveWithAd restores hearts up to maxRevives', async () => {

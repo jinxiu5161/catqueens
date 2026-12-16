@@ -1,5 +1,6 @@
 import {
   _decorator,
+  Button,
   Color,
   Component,
   Graphics,
@@ -42,6 +43,8 @@ export class GameHUD extends Component {
   private brandCat: Node | null = null;
   private progressCat: Node | null = null;
   private blinkPhase = 0;
+  private staminaLabel: Label | null = null;
+  private onBuy: (() => void) | null = null;
 
   onLoad(): void {
     const chromeNode = new Node('HudChrome');
@@ -90,7 +93,34 @@ export class GameHUD extends Component {
 
     this.messageLabel = this.makeLabel('Message', 0, -900, 24, false, 900, false);
 
+    this.staminaLabel = this.makeLabel('Stamina', 8, GAME_UI.brandY, 24, true, 120, false);
+    if (this.staminaLabel) this.staminaLabel.color = hex('#8A5A32');
+
+    const buy = new Node('BuyStamina');
+    buy.layer = this.node.layer;
+    buy.addComponent(UITransform).setContentSize(44, 44);
+    buy.setPosition(78, GAME_UI.brandY, 0);
+    const buyBtn = buy.addComponent(Button);
+    buyBtn.transition = Button.Transition.SCALE;
+    buy.on(Button.EventType.CLICK, () => this.onBuy?.(), this);
+    const buyLabel = new Node('Plus');
+    buyLabel.layer = this.node.layer;
+    buyLabel.addComponent(UITransform).setContentSize(44, 44);
+    const plus = buyLabel.addComponent(Label);
+    plus.string = '+';
+    plus.fontSize = 28;
+    plus.isBold = true;
+    plus.color = hex('#FFFFFF');
+    plus.horizontalAlign = Label.HorizontalAlign.CENTER;
+    plus.verticalAlign = Label.VerticalAlign.CENTER;
+    buy.addChild(buyLabel);
+    this.node.addChild(buy);
+
     this.mountStaticSlices();
+  }
+
+  setBuyHandler(handler: () => void): void {
+    this.onBuy = handler;
   }
 
   update(dt: number): void {
@@ -126,6 +156,9 @@ export class GameHUD extends Component {
       this.badgeLabel.node.active = !!snap.level.difficultyLabel;
     }
     this.syncHearts(snap.hearts, snap.heartsMax);
+    if (this.staminaLabel) {
+      this.staminaLabel.string = i18n.t('hud.stamina', { n: snap.stamina, max: snap.staminaMax });
+    }
     if (this.heartsFallback) {
       const anyHeart = this.heartIcons.some((n) => n.active);
       this.heartsFallback.string = anyHeart
@@ -204,6 +237,26 @@ export class GameHUD extends Component {
     g.clear();
     const L = GAME_UI.left;
     const W = GAME_UI.contentW;
+
+    // Stamina pill: lightning, n/5, buy affordance.
+    g.fillColor = hex('#F8E7D4');
+    g.roundRect(-108, GAME_UI.brandY - 22, 210, 44, 22);
+    g.fill();
+    g.fillColor = hex('#4C8DFF');
+    const boltX = -88;
+    const boltY = GAME_UI.brandY;
+    g.moveTo(boltX, boltY + 14);
+    g.lineTo(boltX + 16, boltY + 14);
+    g.lineTo(boltX + 6, boltY + 1);
+    g.lineTo(boltX + 20, boltY + 1);
+    g.lineTo(boltX + 2, boltY - 16);
+    g.lineTo(boltX + 10, boltY - 2);
+    g.lineTo(boltX - 4, boltY - 2);
+    g.close();
+    g.fill();
+    g.fillColor = hex('#3CB86A');
+    g.circle(78, GAME_UI.brandY, 18);
+    g.fill();
 
     // Hearts pill — icons centered inside
     const slots = Math.max(snap.heartsMax, this.heartIcons.length);

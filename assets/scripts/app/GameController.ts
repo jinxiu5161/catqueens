@@ -10,6 +10,9 @@ import { GAME_UI } from '../ui/GameLayout';
 import { GameHUD } from '../ui/hud/GameHUD';
 import { ActionBar } from '../ui/panels/ActionBar';
 import { FailRevivePanel } from '../ui/panels/FailRevivePanel';
+import { LevelClearPanel } from '../ui/panels/LevelClearPanel';
+import { platformService } from '../core/platform/PlatformService';
+import { GameConfig } from '../core/meta/GameConfig';
 import {
   TechniqueGuidePanel,
   type SpotlightCellView,
@@ -43,11 +46,14 @@ export class GameController extends Component {
   private hud!: GameHUD;
   private actionBar!: ActionBar;
   private failPanel!: FailRevivePanel;
+  private clearPanel!: LevelClearPanel;
   private techniqueGuide!: TechniqueGuidePanel;
   private input!: BoardInputController;
   private message = '';
   private levels = new LevelRepository();
   private reviveBusy = false;
+  private buyBusy = false;
+  private staminaTick = 0;
   private coach: CoachRuntime | null = null;
 
   onLoad(): void {
@@ -166,6 +172,13 @@ export class GameController extends Component {
       },
     });
 
+    this.hud.setBuyHandler(() => void this.buyStamina());
+    this.clearPanel.setHandlers({
+      onHome: () => SceneRouter.load('MainMenu'),
+      onNext: () => this.goNext(),
+      onBuy: () => void this.buyStamina(),
+    });
+
     this.failPanel.setHandlers({
       onReviveAd: () => void this.handleReviveAd(),
       onGiveUp: () => {
@@ -188,11 +201,45 @@ export class GameController extends Component {
     this.message = this.defaultTipFor(snap);
     this.hud.render(snap, this.message);
     this.failPanel.render(snap);
+    this.clearPanel.render(snap);
     this.maybeStartTechniqueCoach(snap.level.id);
+  }
+
+  update(dt: number): void {
+    if (!this.session) return;
+    this.staminaTick += dt;
+    if (this.staminaTick < 1) return;
+    this.staminaTick = 0;
+    const before = this.session.getSnapshot().stamina;
+    const snap = this.session.refreshStamina();
+    if (snap.stamina !== before) this.onSession(snap);
   }
 
   onDestroy(): void {
     this.input?.dispose();
+  }
+
+  private async buyStamina(): Promise<void> {
+    if (this.buyBusy) return;
+    this.buyBusy = true;
+    try {
+      const result = await platformService.purchase(GameConfig.staminaPackProductId);
+      if (!result.ok) {
+        this.message = i18n.t('stamina.buy_fail');
+        this.hud.render(this.session.getSnapshot(), this.message);
+        return;
+      }
+      let snap = this.session.grantStaminaPack();
+      this.message = i18n.t('stamina.buy_ok');
+      if (snap.noStamina && snap.stamina > 0) {
+        snap = this.session.start(snap.level.id, this.session.getSave());
+        this.message = this.defaultTipFor(snap);
+        this.maybeStartTechniqueCoach(snap.level.id);
+      }
+      this.onSession(snap);
+    } finally {
+      this.buyBusy = false;
+    }
   }
 
   private async handleReviveAd(): Promise<void> {
@@ -403,6 +450,7 @@ export class GameController extends Component {
     this.hud.render(snap, msg);
     this.actionBar.setTicketCount(snap.tickets);
     this.failPanel.render(snap);
+    this.clearPanel?.render(snap);
     if (this.coach) this.refreshCoachSpotlight();
   }
 
@@ -457,6 +505,11 @@ export class GameController extends Component {
     failNode.layer = root.layer;
     this.failPanel = failNode.addComponent(FailRevivePanel);
     root.addChild(failNode);
+
+    const clearNode = new Node('LevelClear');
+    clearNode.layer = root.layer;
+    this.clearPanel = clearNode.addComponent(LevelClearPanel);
+    root.addChild(clearNode);
 
     const guideNode = new Node('TechniqueGuide');
     guideNode.layer = root.layer;
