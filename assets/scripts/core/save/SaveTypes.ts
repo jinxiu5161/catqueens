@@ -62,6 +62,8 @@ export interface SaveDataV1 {
     regionPatternMode: number;
     language: string;
     clickPlacesCat: boolean;
+    /** Local preference only. No cloud backend is wired. */
+    cloudSync?: boolean;
   };
   adDay?: {
     day: string;
@@ -114,6 +116,7 @@ export function createDefaultSave(): SaveDataV1 {
       regionPatternMode: 1,
       language: 'zh-CN',
       clickPlacesCat: false,
+      cloudSync: false,
     },
   };
 }
