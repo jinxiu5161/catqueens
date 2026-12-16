@@ -38,6 +38,7 @@ const RARITY_COLOR: Record<string, string> = {
 @ccclass('CatBookController')
 export class CatBookController extends Component {
   private content: Node | null = null;
+  private viewport: Node | null = null;
   private dragY = 0;
   private contentY = 0;
   private minY = 0;
@@ -74,6 +75,7 @@ export class CatBookController extends Component {
     viewport.setPosition(0, -80, 0);
     viewport.addComponent(Mask);
     root.addChild(viewport);
+    this.viewport = viewport;
 
     const content = new Node('Content');
     content.layer = root.layer;
@@ -111,8 +113,13 @@ export class CatBookController extends Component {
   }
 
   onDestroy(): void {
-    this.node.off(Node.EventType.TOUCH_START, this.onDragStart, this);
-    this.node.off(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
+    const viewport = this.viewport;
+    if (viewport?.isValid) {
+      viewport.off(Node.EventType.TOUCH_START, this.onDragStart, this);
+      viewport.off(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
+    }
+    this.viewport = null;
+    this.content = null;
   }
 
   private onDragStart(e: EventTouch): void {

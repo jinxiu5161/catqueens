@@ -38,8 +38,19 @@ export class SettingsController extends Component {
   }
 
   onDestroy(): void {
-    this.ui?.off(Node.EventType.TOUCH_START, this.onDragStart, this);
-    this.ui?.off(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
+    this.unscheduleAllCallbacks();
+    this.dropUiEvents();
+    this.ui = null;
+    this.content = null;
+    this.note = null;
+  }
+
+  /** Scene teardown can destroy the UI node before this component's onDestroy. */
+  private dropUiEvents(): void {
+    const ui = this.ui;
+    if (!ui || !ui.isValid) return;
+    ui.off(Node.EventType.TOUCH_START, this.onDragStart, this);
+    ui.off(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
   }
 
   private rebuild(): void {
@@ -51,7 +62,9 @@ export class SettingsController extends Component {
     );
 
     // Canvas owns the scene Camera. Clearing Canvas children would delete it and blank the page.
+    this.dropUiEvents();
     if (this.ui?.isValid) this.ui.destroy();
+    this.ui = null;
     const ui = new Node('SettingsUi');
     ui.layer = canvas.layer;
     ui.addComponent(UITransform).setContentSize(size.width, size.height);
