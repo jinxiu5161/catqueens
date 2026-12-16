@@ -16,8 +16,10 @@ export interface SaveDataV1 {
     updatedAt: number;
     hearts?: number;
     revivesUsed?: number;
-    /** Failed attempts already counted toward this level's star rating. */
+    /** Failed attempts already counted on this level. */
     fails?: number;
+    /** Hearts deducted during this attempt. Used for the clear-star rating. */
+    heartsUsed?: number;
   };
   /** Survives a failed attempt so retries of the same level keep the star count. */
   levelAttempt?: {

@@ -45,7 +45,7 @@ describe('stamina regen', () => {
 });
 
 describe('clear stars and perfect reward', () => {
-  it('starts at 3 and subtracts one star per fail, minimum 1', () => {
+  it('starts at 3 and subtracts one star per heart used, minimum 1', () => {
     expect(clearStars(0)).toBe(3);
     expect(clearStars(1)).toBe(2);
     expect(clearStars(2)).toBe(1);

@@ -58,16 +58,44 @@ describe('level clear stars and stamina reward', () => {
     expect(snap.stamina).toBe(5);
   });
 
-  it('drops one star per failed attempt and skips the perfect reward', () => {
+  it('drops one star per heart used and skips the perfect reward', () => {
+    const session = fresh(5);
+    let snap = session.applyDoubleTap(WRONG_CELL);
+    expect(snap.heartsUsed).toBe(1);
+    expect(snap.hearts).toBe(GameConfig.heartsPerLevel - 1);
+    snap = clearLevel(session);
+    expect(snap.won).toBe(true);
+    expect(snap.heartsUsed).toBe(1);
+    expect(snap.clearStars).toBe(2);
+    expect(snap.staminaReward).toBe(0);
+  });
+
+  it('a failed attempt does not reduce stars if the retry uses no hearts', () => {
     const session = fresh(5);
     session.applyDoubleTap(WRONG_CELL);
     session.applyDoubleTap(WRONG_CELL);
     session.giveUp();
     const retry = session.retryLevel();
     expect(retry.levelFails).toBe(1);
+    expect(retry.heartsUsed).toBe(0);
     const snap = clearLevel(session);
     expect(snap.won).toBe(true);
-    expect(snap.clearStars).toBe(2);
+    expect(snap.clearStars).toBe(3);
+    expect(snap.staminaReward).toBe(1);
+  });
+
+  it('counts hearts used before a revive, so a revived clear cannot be 3 stars', async () => {
+    const session = fresh(5);
+    session.applyDoubleTap(WRONG_CELL);
+    session.applyDoubleTap(WRONG_CELL);
+    const pending = session.getSnapshot();
+    expect(pending.needsRevive).toBe(true);
+    expect(pending.heartsUsed).toBe(2);
+    await session.reviveWithAd();
+    const snap = clearLevel(session);
+    expect(snap.won).toBe(true);
+    expect(snap.heartsUsed).toBe(2);
+    expect(snap.clearStars).toBe(1);
     expect(snap.staminaReward).toBe(0);
   });
 

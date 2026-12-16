@@ -54,6 +54,8 @@ export interface SessionSnapshot {
   levelFailed: boolean;
   /** Failed attempts on this level since the current clear streak began. */
   levelFails: number;
+  /** Hearts deducted during the current level attempt. */
+  heartsUsed: number;
   /** Stars shown on the clear popup. 0 until the level is won. */
   clearStars: number;
   /** Stamina granted by a perfect clear. 0 when not awarded. */
@@ -93,6 +95,7 @@ export class GameSession {
   private noStamina = false;
   private hintsUsedThisLevel = 0;
   private levelFails = 0;
+  private heartsUsed = 0;
   private clearStars = 0;
   private staminaReward = 0;
   private listeners = new Set<SessionListener>();
@@ -139,6 +142,7 @@ export class GameSession {
         this.save.currentRun!.hearts ?? GameConfig.heartsPerLevel;
       this.revivesUsed = this.save.currentRun!.revivesUsed ?? 0;
       this.levelFails = this.save.currentRun!.fails ?? this.save.levelAttempt?.fails ?? 0;
+      this.heartsUsed = this.save.currentRun!.heartsUsed ?? 0;
       if (this.hearts <= 0) {
         this.hearts = 0;
         this.needsRevive = this.revivesUsed < GameConfig.maxRevivesPerLevel;
@@ -160,11 +164,13 @@ export class GameSession {
     } else {
       const prior = this.save.levelAttempt;
       this.levelFails = prior && prior.levelId === levelId ? prior.fails : 0;
+      this.heartsUsed = 0;
       // Fresh attempt spends stamina up front. Restore of an in-progress run does not.
       if (this.save.economy.stamina < GameConfig.staminaCostOnStart) {
         this.board = emptyBoard(level.size);
         this.hearts = 0;
         this.revivesUsed = 0;
+        this.heartsUsed = 0;
         this.noStamina = true;
         this.levelFailed = true;
         saveService.save(this.save);
@@ -480,6 +486,7 @@ export class GameSession {
     this.eliteFailed = true;
     this.save.stats.eliteFailures += 1;
     this.hearts = Math.max(0, this.hearts - 1);
+    this.heartsUsed += 1;
 
     if (this.hearts <= 0) {
       this.hearts = 0;
@@ -551,7 +558,7 @@ export class GameSession {
 
   private onWin(): void {
     this.won = true;
-    this.clearStars = clearStars(this.levelFails);
+    this.clearStars = clearStars(this.heartsUsed);
     this.staminaReward = perfectClearReward(
       this.clearStars,
       this.save.economy.stamina,
@@ -605,6 +612,7 @@ export class GameSession {
         hearts: this.hearts,
         revivesUsed: this.revivesUsed,
         fails: this.levelFails,
+        heartsUsed: this.heartsUsed,
       };
     }
     saveService.save(this.save);
@@ -650,6 +658,7 @@ export class GameSession {
       needsRevive: this.needsRevive,
       levelFailed: this.levelFailed,
       levelFails: this.levelFails,
+      heartsUsed: this.heartsUsed,
       clearStars: this.clearStars,
       staminaReward: this.staminaReward,
       lastWrongPlace: this.lastWrongPlace,

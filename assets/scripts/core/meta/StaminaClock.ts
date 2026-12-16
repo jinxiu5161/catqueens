@@ -39,9 +39,9 @@ export function grantStamina(stamina: number, max: number, amount: number): numb
   return Math.min(max, Math.max(0, stamina) + Math.max(0, amount));
 }
 
-/** Stars for a clear: start at 3, lose 1 per failed attempt, floor 1. */
-export function clearStars(fails: number): number {
-  return Math.max(1, Math.min(3, 3 - Math.max(0, fails | 0)));
+/** Stars for a clear: start at 3, lose 1 per heart used, floor 1. */
+export function clearStars(heartsUsed: number): number {
+  return Math.max(1, Math.min(3, 3 - Math.max(0, heartsUsed | 0)));
 }
 
 /** Perfect clear grants +1 stamina only when below the cap. */
