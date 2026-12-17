@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "a51557e8-b76e-5cc3-80aa-70aceb8dce3f",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/panels/ActionBar.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

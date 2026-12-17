@@ -1,72 +1,204 @@
-import { _decorator, Button, Component, Label, Node, UITransform, Color } from 'cc';
+import {
+  _decorator,
+  Component,
+  EventTouch,
+  Mask,
+  Node,
+  UITransform,
+  view,
+} from 'cc';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
+import {
+  button,
+  card,
+  label,
+  mountHud,
+  paintCreamDots,
+  stubNote,
+  icon,
+  menuScale,
+  toggleIcon,
+} from '../ui/menu/MenuShell';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
 
+function rowY(cardH: number, index: number, rowH: number, rows: number): number {
+  const scale = cardH / (28 + 48 * rows + 16);
+  return cardH / 2 - 28 * scale - rowH / 2 - index * rowH;
+}
+
 @ccclass('SettingsController')
 export class SettingsController extends Component {
-  private softLabel: Label | null = null;
+  private ui: Node | null = null;
+  private content: Node | null = null;
+  private note: ReturnType<typeof stubNote> | null = null;
+  private dragY = 0;
+  private contentY = 0;
+  private minY = 0;
+  private maxY = 0;
 
   onLoad(): void {
     saveService.setStorage(new CocosStorageAdapter());
-    const title = this.mkLabel('设置', 0, 300, 48);
-    title.color = Color.WHITE;
-
-    this.softLabel = this.mkLabel('', 0, 80, 28);
-    this.refresh();
-
-    this.mkButton('切换软引导 / 严判', 0, -40, () => {
-      const save = saveService.load();
-      save.settings.softMode = !save.settings.softMode;
-      saveService.save(save);
-      this.refresh();
-    });
-
-    this.mkButton('返回菜单', 0, -180, () => SceneRouter.load('MainMenu'));
+    this.rebuild();
   }
 
-  private refresh(): void {
+  onDestroy(): void {
+    this.unscheduleAllCallbacks();
+    this.dropUiEvents();
+    this.ui = null;
+    this.content = null;
+    this.note = null;
+  }
+
+  /** Scene teardown can destroy the UI node before this component's onDestroy. */
+  private dropUiEvents(): void {
+    const ui = this.ui;
+    if (!ui || !ui.isValid) return;
+    ui.off(Node.EventType.TOUCH_START, this.onDragStart, this);
+    ui.off(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
+  }
+
+  private rebuild(): void {
+    const size = view.getVisibleSize();
+    const canvas = this.node;
+    (canvas.getComponent(UITransform) || canvas.addComponent(UITransform)).setContentSize(
+      size.width,
+      size.height,
+    );
+
+    // Canvas owns the scene Camera. Clearing Canvas children would delete it and blank the page.
+    this.dropUiEvents();
+    if (this.ui?.isValid) this.ui.destroy();
+    this.ui = null;
+    const ui = new Node('SettingsUi');
+    ui.layer = canvas.layer;
+    ui.addComponent(UITransform).setContentSize(size.width, size.height);
+    canvas.addChild(ui);
+    this.ui = ui;
+
+    paintCreamDots(ui);
+    mountHud(ui, { back: () => SceneRouter.load('MainMenu') });
+
+    const s = menuScale();
+    const contentW = size.width - 48 * s;
+    const viewH = Math.max(480, size.height - 150 * s);
+    const viewport = new Node('SettingsScroll');
+    viewport.layer = ui.layer;
+    viewport.addComponent(UITransform).setContentSize(size.width, viewH);
+    viewport.setPosition(0, -70 * s, 0);
+    viewport.addComponent(Mask);
+    ui.addChild(viewport);
+
+    const contentH = 520 * s;
+    const content = new Node('SettingsContent');
+    content.layer = ui.layer;
+    content.addComponent(UITransform).setContentSize(size.width, contentH);
+    viewport.addChild(content);
+    this.content = content;
+    this.maxY = Math.max(0, (contentH - viewH) / 2);
+    this.minY = -this.maxY;
+    // Top of the list sits at the top of the viewport.
+    content.setPosition(0, -this.maxY, 0);
+
     const save = saveService.load();
-    if (this.softLabel) {
-      this.softLabel.string = save.settings.softMode
-        ? '当前：软引导（错放不扣红心）'
-        : '当前：严判（默认，错放扣红心）';
-    }
+    let y = contentH / 2 - 28 * s;
+    label(content, 'Title', '设置', -contentW / 2 + 80 * s, y, 34 * s, true, '#30221C', 200 * s, 'left');
+    y -= 28 * s;
+    label(content, 'En', 'SETTINGS', -contentW / 2 + 70 * s, y, 11 * s, true, '#A63E28', 200 * s, 'left');
+
+    const rowH = 48 * s;
+    const gameH = 28 * s + rowH * 2 + 16 * s;
+    y -= 16 * s + gameH / 2;
+    const game = card(content, 'Game', 0, y, contentW, gameH, 20 * s);
+    label(game, 'H', '游戏设置', -contentW / 2 + 70 * s, gameH / 2 - 18 * s, 13 * s, true, '#A63E28', 160 * s, 'left');
+    this.settingRow(game, '震动反馈', rowY(gameH, 0, rowH, 2), contentW, s, save.settings.haptic, () => this.flip('haptic'));
+    const langY = rowY(gameH, 1, rowH, 2);
+    label(game, 'Lang', '游戏语言', -contentW / 2 + 90 * s, langY, 15 * s, false, '#30221C', 180 * s, 'left');
+    const lang = button(game, 'LangBtn', '', contentW / 2 - 80 * s, langY, 140 * s, 32 * s, '#FFFCF7', '#775849', () => {
+      const next = saveService.load();
+      next.settings.language = next.settings.language === 'en' ? 'zh-CN' : 'en';
+      saveService.save(next);
+      this.scheduleRebuild();
+    }, 8, '#FFFCF7');
+    label(lang, 'LangVal', save.settings.language === 'en' ? 'English' : '简体中文', -8 * s, 0, 13 * s, false, '#775849', 100 * s, 'right');
+    icon(lang, 'menuNext', 52 * s, 0, 16 * s);
+
+    const accountH = 28 * s + rowH * 2 + 16 * s;
+    y -= gameH / 2 + 12 * s + accountH / 2;
+    const account = card(content, 'Account', 0, y, contentW, accountH, 20 * s);
+    label(account, 'H', '账号与数据', -contentW / 2 + 78 * s, accountH / 2 - 18 * s, 13 * s, true, '#A63E28', 180 * s, 'left');
+    this.linkRow(account, '隐私政策', rowY(accountH, 0, rowH, 2), contentW, s, () => this.say('隐私政策尚未接入'));
+    this.linkRow(account, '用户协议', rowY(accountH, 1, rowH, 2), contentW, s, () => this.say('用户协议尚未接入'));
+
+    const aboutH = 28 * s + rowH + 12 * s;
+    y -= accountH / 2 + 12 * s + aboutH / 2;
+    const about = card(content, 'About', 0, y, contentW, aboutH, 20 * s);
+    label(about, 'H', '关于', -contentW / 2 + 50 * s, aboutH / 2 - 18 * s, 13 * s, true, '#A63E28', 120 * s, 'left');
+    label(about, 'Ver', '版本信息', -contentW / 2 + 90 * s, -6 * s, 15 * s, false, '#30221C', 180 * s, 'left');
+    label(about, 'Num', 'v1.0.0', contentW / 2 - 70 * s, -6 * s, 13 * s, true, '#775849', 120 * s, 'right');
+
+    y -= aboutH / 2 + 28 * s;
+    label(content, 'Copy', '© 2026 Cat Queens', 0, y, 11 * s, true, '#775849', 280 * s);
+
+    this.note = stubNote(ui, '');
+    ui.on(Node.EventType.TOUCH_START, this.onDragStart, this);
+    ui.on(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
   }
 
-  private mkLabel(text: string, x: number, y: number, size: number): Label {
-    const n = new Node('Label');
-    n.layer = this.node.layer;
-    n.addComponent(UITransform).setContentSize(800, 60);
-    n.setPosition(x, y, 0);
-    const label = n.addComponent(Label);
-    label.string = text;
-    label.fontSize = size;
-    label.horizontalAlign = Label.HorizontalAlign.CENTER;
-    label.color = Color.WHITE;
-    this.node.addChild(n);
-    return label;
+  private settingRow(
+    parent: Node,
+    title: string,
+    y: number,
+    contentW: number,
+    s: number,
+    on: boolean,
+    cb: () => void,
+  ): void {
+    label(parent, title, title, -contentW / 2 + 90 * s, y, 15 * s, false, '#30221C', 200 * s, 'left');
+    toggleIcon(parent, contentW / 2 - 40 * s, y, on, cb);
   }
 
-  private mkButton(text: string, x: number, y: number, cb: () => void): void {
-    const n = new Node('Btn');
-    n.layer = this.node.layer;
-    n.addComponent(UITransform).setContentSize(520, 80);
-    n.setPosition(x, y, 0);
-    n.addComponent(Button);
-    n.on(Button.EventType.CLICK, cb, this);
-    const l = new Node('L');
-    l.layer = n.layer;
-    l.addComponent(UITransform).setContentSize(520, 80);
-    const label = l.addComponent(Label);
-    label.string = text;
-    label.fontSize = 28;
-    label.horizontalAlign = Label.HorizontalAlign.CENTER;
-    label.verticalAlign = Label.VerticalAlign.CENTER;
-    label.color = Color.YELLOW;
-    n.addChild(l);
-    this.node.addChild(n);
+  private linkRow(
+    parent: Node,
+    title: string,
+    y: number,
+    contentW: number,
+    s: number,
+    cb: () => void,
+  ): void {
+    const row = button(parent, title, '', 0, y, contentW - 8 * s, 40 * s, '#FFFCF7', '#30221C', cb, 8, '#FFFCF7');
+    label(row, 'T', title, -contentW / 2 + 90 * s, 0, 15 * s, false, '#30221C', 200 * s, 'left');
+    icon(row, 'menuNext', contentW / 2 - 36 * s, 0, 16 * s);
+  }
+
+  private scheduleRebuild(): void {
+    this.scheduleOnce(() => this.rebuild(), 0);
+  }
+
+  private flip(key: 'haptic'): void {
+    const save = saveService.load();
+    save.settings[key] = !save.settings[key];
+    saveService.save(save);
+    this.scheduleRebuild();
+  }
+
+  private say(text: string): void {
+    if (this.note) this.note.string = text;
+  }
+
+  private onDragStart(e: EventTouch): void {
+    this.dragY = e.getUILocation().y;
+    this.contentY = this.content?.position.y ?? 0;
+  }
+
+  private onDragMove(e: EventTouch): void {
+    if (!this.content) return;
+    const dy = e.getUILocation().y - this.dragY;
+    const low = Math.min(this.minY, this.maxY);
+    const high = Math.max(this.minY, this.maxY);
+    const next = Math.max(low, Math.min(high, this.contentY + dy));
+    this.content.setPosition(0, next, 0);
   }
 }

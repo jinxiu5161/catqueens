@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "42de84fe-293f-5da3-9410-0e0e23955d50",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/LevelTechniques.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

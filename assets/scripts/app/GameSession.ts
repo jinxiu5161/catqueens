@@ -4,6 +4,12 @@ import type { LevelRepository } from '../core/level/LevelRepository';
 import { achievementService } from '../core/meta/AchievementService';
 import { catBookService } from '../core/meta/CatBookService';
 import { GameConfig } from '../core/meta/GameConfig';
+import {
+  applyStaminaRegen,
+  clearStars,
+  grantStamina,
+  perfectClearReward,
+} from '../core/meta/StaminaClock';
 import { ticketService } from '../core/meta/TicketService';
 import { platformService } from '../core/platform/PlatformService';
 import type { BoardCommand, BoardValidation, CellState, LevelDefinition } from '../core/puzzle/PuzzleTypes';
@@ -44,12 +50,26 @@ export interface SessionSnapshot {
   maxRevives: number;
   /** Hearts depleted — waiting for ad revive or give-up. */
   needsRevive: boolean;
-  /** Attempt ended after hearts out + no revive; stamina already consumed. */
+  /** Attempt ended after hearts out + no revive. Retry spends stamina on the next start. */
   levelFailed: boolean;
+  /** Failed attempts on this level since the current clear streak began. */
+  levelFails: number;
+  /** Hearts deducted during the current level attempt. */
+  heartsUsed: number;
+  /** Stars shown on the clear popup. 0 until the level is won. */
+  clearStars: number;
+  /** Stamina granted by a perfect clear. 0 when not awarded. */
+  staminaReward: number;
   /** Last action was a rejected (wrong) cat placement. */
   lastWrongPlace: boolean;
+  /** Cell of the last rejected placement; -1 when the last action was not a wrong place. */
+  lastWrongIndex: number;
+  /** Increments on every rejected placement so the board can replay the FX. */
+  wrongPlaceSeq: number;
   /** True when start() was refused due to no stamina. */
   noStamina: boolean;
+  /** Increments when a fresh attempt begins, so the board can drop leftover marks. */
+  attemptSeq: number;
 }
 
 export type SessionListener = (snap: SessionSnapshot) => void;
@@ -72,8 +92,15 @@ export class GameSession {
   private needsRevive = false;
   private levelFailed = false;
   private lastWrongPlace = false;
+  private lastWrongIndex = -1;
+  private wrongPlaceSeq = 0;
   private noStamina = false;
   private hintsUsedThisLevel = 0;
+  private levelFails = 0;
+  private heartsUsed = 0;
+  private clearStars = 0;
+  private staminaReward = 0;
+  private attemptSeq = 0;
   private listeners = new Set<SessionListener>();
   private save!: SaveDataV1;
 
@@ -89,7 +116,10 @@ export class GameSession {
     if (!level) throw new Error(`Level not found: ${levelId}`);
     this.level = level;
     this.save = save ?? saveService.load();
+    this.refreshStaminaClock();
     this.save.progress.currentLevelId = levelId;
+    this.clearStars = 0;
+    this.staminaReward = 0;
     this.undoStack = [];
     this.redoStack = [];
     this.lastHint = null;
@@ -97,7 +127,7 @@ export class GameSession {
     this.eliteFailed = false;
     this.needsRevive = false;
     this.levelFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.noStamina = false;
     this.hintsUsedThisLevel = 0;
 
@@ -114,6 +144,8 @@ export class GameSession {
       this.hearts =
         this.save.currentRun!.hearts ?? GameConfig.heartsPerLevel;
       this.revivesUsed = this.save.currentRun!.revivesUsed ?? 0;
+      this.levelFails = this.save.currentRun!.fails ?? this.save.levelAttempt?.fails ?? 0;
+      this.heartsUsed = this.save.currentRun!.heartsUsed ?? 0;
       if (this.hearts <= 0) {
         this.hearts = 0;
         this.needsRevive = this.revivesUsed < GameConfig.maxRevivesPerLevel;
@@ -133,20 +165,34 @@ export class GameSession {
         this.save.currentRun = undefined;
       }
     } else {
-      // Fresh attempt requires stamina
-      if (this.save.economy.stamina <= 0) {
+      const prior = this.save.levelAttempt;
+      this.levelFails = prior && prior.levelId === levelId ? prior.fails : 0;
+      this.heartsUsed = 0;
+      // Fresh attempt spends stamina up front. Restore of an in-progress run does not.
+      if (this.save.economy.stamina < GameConfig.staminaCostOnStart) {
         this.board = emptyBoard(level.size);
         this.hearts = 0;
         this.revivesUsed = 0;
+        this.heartsUsed = 0;
         this.noStamina = true;
         this.levelFailed = true;
+        this.attemptSeq += 1;
         saveService.save(this.save);
         return this.emit();
+      }
+      this.save.economy.stamina -= GameConfig.staminaCostOnStart;
+      if (this.save.economy.stamina < this.save.economy.staminaMax) {
+        // Spending from a full bar starts the regen clock now.
+        if (this.save.economy.stamina + GameConfig.staminaCostOnStart >= this.save.economy.staminaMax) {
+          this.save.economy.staminaRegenAt = Date.now();
+        }
       }
       this.board = emptyBoard(level.size);
       this.hearts = GameConfig.heartsPerLevel;
       this.revivesUsed = 0;
+      this.attemptSeq += 1;
     }
+    this.save.levelAttempt = { levelId, fails: this.levelFails };
 
     this.persistRun();
     return this.emit();
@@ -154,6 +200,33 @@ export class GameSession {
 
   getSnapshot(): SessionSnapshot {
     return this.buildSnapshot();
+  }
+
+  /** Apply offline/online regen and persist when the bar or clock changed. */
+  refreshStamina(now = Date.now()): SessionSnapshot {
+    const before = this.save.economy.stamina;
+    const beforeAt = this.save.economy.staminaRegenAt;
+    this.refreshStaminaClock(now);
+    if (this.save.economy.stamina !== before || this.save.economy.staminaRegenAt !== beforeAt) {
+      saveService.save(this.save);
+      return this.emit();
+    }
+    return this.buildSnapshot();
+  }
+
+  /** Preview purchase grant. Clamps to staminaMax. */
+  grantStaminaPack(): SessionSnapshot {
+    this.refreshStaminaClock();
+    this.save.economy.stamina = grantStamina(
+      this.save.economy.stamina,
+      this.save.economy.staminaMax,
+      GameConfig.staminaPackAmount,
+    );
+    if (this.save.economy.stamina >= this.save.economy.staminaMax) {
+      this.save.economy.staminaRegenAt = Date.now();
+    }
+    saveService.save(this.save);
+    return this.emit();
   }
 
   setSoftMode(soft: boolean): SessionSnapshot {
@@ -188,7 +261,7 @@ export class GameSession {
   /** Apply a single-cell toggle for tap (EMPTY <-> EXCLUDED). CAT ignored. */
   applyTap(index: number): SessionSnapshot {
     if (!this.canAcceptInput() || !this.inBounds(index)) return this.emit();
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     const cur = this.board[index]!;
     if (cur === 'CAT') return this.emit();
     const next: CellState = cur === 'EMPTY' ? 'EXCLUDED' : 'EMPTY';
@@ -206,7 +279,7 @@ export class GameSession {
    */
   applyDoubleTap(index: number): SessionSnapshot {
     if (!this.canAcceptInput() || !this.inBounds(index)) return this.emit();
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     const cur = this.board[index]!;
 
     if (cur === 'CAT') {
@@ -228,7 +301,7 @@ export class GameSession {
     if (this.mode === 'strict') {
       // Rule conflict OR cats-only unsolvable (ignores EXCLUDED notes) → wrong place
       if (!validation.isValidSoFar || this.areCatsUnsolvable(afterBoard)) {
-        return this.penalizeWrongPlace();
+        return this.penalizeWrongPlace(index);
       }
     }
 
@@ -273,7 +346,7 @@ export class GameSession {
     else return this.emit();
 
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     return this.emit();
   }
 
@@ -324,7 +397,7 @@ export class GameSession {
     this.redoStack.push(cmd);
     this.save.stats.undos += 1;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.persistRun();
     return this.emit();
   }
@@ -366,7 +439,7 @@ export class GameSession {
     this.redoStack = [];
     this.won = false;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.lastHint = null;
     this.persistRun();
     return this.emit();
@@ -387,13 +460,13 @@ export class GameSession {
     this.hearts = GameConfig.heartsAfterRevive;
     this.needsRevive = false;
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
     this.bumpAdDayEliteRetry();
     this.persistRun();
     return this.emit();
   }
 
-  /** Decline revive: consume stamina and end the attempt. */
+  /** Decline revive and end the attempt. Stamina is spent when the retry starts. */
   giveUp(): SessionSnapshot {
     if (this.levelFailed) return this.emit();
     this.needsRevive = false;
@@ -401,16 +474,26 @@ export class GameSession {
     return this.emit();
   }
 
-  /** Retry current level after failure (requires stamina). */
+  /** Retry current level after failure (requires stamina). Never restores the failed board. */
   retryLevel(): SessionSnapshot {
+    this.save.currentRun = undefined;
+    this.board = emptyBoard(this.level.size);
     return this.start(this.level.id, this.save);
   }
 
-  private penalizeWrongPlace(): SessionSnapshot {
+  private clearWrongPlace(): void {
+    this.lastWrongPlace = false;
+    this.lastWrongIndex = -1;
+  }
+
+  private penalizeWrongPlace(index: number): SessionSnapshot {
     this.lastWrongPlace = true;
+    this.lastWrongIndex = index;
+    this.wrongPlaceSeq += 1;
     this.eliteFailed = true;
     this.save.stats.eliteFailures += 1;
     this.hearts = Math.max(0, this.hearts - 1);
+    this.heartsUsed += 1;
 
     if (this.hearts <= 0) {
       this.hearts = 0;
@@ -419,7 +502,7 @@ export class GameSession {
         this.persistRun();
         return this.emit();
       }
-      // No revive left — consume stamina immediately
+      // No revive left — end the attempt. Retry will spend stamina on start.
       this.failAttempt();
       return this.emit();
     }
@@ -432,10 +515,23 @@ export class GameSession {
     this.levelFailed = true;
     this.needsRevive = false;
     this.eliteFailed = true;
-    const cost = GameConfig.staminaCostOnFail;
-    this.save.economy.stamina = Math.max(0, this.save.economy.stamina - cost);
+    this.levelFails += 1;
+    this.save.levelAttempt = { levelId: this.level.id, fails: this.levelFails };
     this.save.currentRun = undefined;
     saveService.save(this.save);
+  }
+
+  private refreshStaminaClock(now = Date.now()): void {
+    const regen = applyStaminaRegen(
+      {
+        stamina: this.save.economy.stamina,
+        staminaMax: this.save.economy.staminaMax,
+        staminaRegenAt: this.save.economy.staminaRegenAt,
+      },
+      now,
+    );
+    this.save.economy.stamina = regen.stamina;
+    this.save.economy.staminaRegenAt = regen.staminaRegenAt;
   }
 
   private bumpAdDayEliteRetry(): void {
@@ -457,7 +553,7 @@ export class GameSession {
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
     this.eliteFailed = false;
-    this.lastWrongPlace = false;
+    this.clearWrongPlace();
 
     const validation = puzzleValidator.validateBoard(this.level, catsFromBoard(this.board));
     if (validation.isSolved) {
@@ -469,6 +565,23 @@ export class GameSession {
 
   private onWin(): void {
     this.won = true;
+    this.clearStars = clearStars(this.heartsUsed);
+    this.staminaReward = perfectClearReward(
+      this.clearStars,
+      this.save.economy.stamina,
+      this.save.economy.staminaMax,
+    );
+    if (this.staminaReward > 0) {
+      this.save.economy.stamina = grantStamina(
+        this.save.economy.stamina,
+        this.save.economy.staminaMax,
+        this.staminaReward,
+      );
+      if (this.save.economy.stamina >= this.save.economy.staminaMax) {
+        this.save.economy.staminaRegenAt = Date.now();
+      }
+    }
+    this.save.levelAttempt = undefined;
     const id = this.level.id;
     const firstClear = !this.save.progress.clearedLevelIds.includes(id);
     if (firstClear) {
@@ -505,6 +618,8 @@ export class GameSession {
         updatedAt: Date.now(),
         hearts: this.hearts,
         revivesUsed: this.revivesUsed,
+        fails: this.levelFails,
+        heartsUsed: this.heartsUsed,
       };
     }
     saveService.save(this.save);
@@ -549,8 +664,15 @@ export class GameSession {
       maxRevives: GameConfig.maxRevivesPerLevel,
       needsRevive: this.needsRevive,
       levelFailed: this.levelFailed,
+      levelFails: this.levelFails,
+      heartsUsed: this.heartsUsed,
+      clearStars: this.clearStars,
+      staminaReward: this.staminaReward,
       lastWrongPlace: this.lastWrongPlace,
+      lastWrongIndex: this.lastWrongIndex,
+      wrongPlaceSeq: this.wrongPlaceSeq,
       noStamina: this.noStamina,
+      attemptSeq: this.attemptSeq,
     };
   }
 

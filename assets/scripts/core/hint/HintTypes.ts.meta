@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "aeaff9b4-7812-5125-9a53-ae66a1d8449e",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/hint/HintTypes.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

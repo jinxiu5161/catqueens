@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "d9562594-cf3c-515d-a875-b6c93616eae9",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/panels/FailRevivePanel.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "074c5a4f-576e-5f6d-a109-42a6c67b7fbf",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/board/BoardHitTest.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

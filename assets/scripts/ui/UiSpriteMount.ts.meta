@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "f206bfc3-43db-40d4-9cb3-d79522702ac8",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/UiSpriteMount.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

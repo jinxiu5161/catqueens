@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "9a8a5edc-cf68-5d75-bde7-63fe3535e25c",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/save/SaveTypes.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

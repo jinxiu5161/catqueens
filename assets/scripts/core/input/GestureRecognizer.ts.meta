@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "5d412201-d177-5429-9207-1a735696c4c8",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/input/GestureRecognizer.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

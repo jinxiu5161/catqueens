@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "501ec68b-56a1-577c-9691-201c8c4564e9",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/LevelDifficulty.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

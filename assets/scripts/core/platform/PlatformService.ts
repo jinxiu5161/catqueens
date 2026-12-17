@@ -33,7 +33,8 @@ export class MockPlatformAdapter implements PlatformService {
   }
 
   async purchase(productId: string): Promise<PurchaseResult> {
-    return { productId, ok: true };
+    // Preview stub: no store credentials. Any product id succeeds locally.
+    return { productId, ok: true, reason: 'PREVIEW_STUB' };
   }
 
   async restorePurchases(): Promise<PurchaseResult[]> {

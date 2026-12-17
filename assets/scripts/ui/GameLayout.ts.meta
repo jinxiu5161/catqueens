@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "ae2b97ff-2e56-4fe5-8624-d52f651112ad",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/ui/GameLayout.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

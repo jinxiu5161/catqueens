@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "3e6674c0-5607-543e-8dc9-228944a3a9e7",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/meta/GameConfig.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

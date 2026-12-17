@@ -61,6 +61,8 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     const snap = session.applyDoubleTap(WRONG_CELL);
     expect(snap.board[WRONG_CELL]).toBe('EMPTY');
     expect(snap.lastWrongPlace).toBe(true);
+    expect(snap.lastWrongIndex).toBe(WRONG_CELL);
+    expect(snap.wrongPlaceSeq).toBe(1);
     expect(snap.hearts).toBe(GameConfig.heartsPerLevel - 1);
     expect(snap.needsRevive).toBe(false);
     expect(snap.currentStateUnsolvable).toBe(false);
@@ -71,6 +73,7 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     const snap = session.applyDoubleTap(SOLUTION_CELL);
     expect(snap.board[SOLUTION_CELL]).toBe('CAT');
     expect(snap.lastWrongPlace).toBe(false);
+    expect(snap.lastWrongIndex).toBe(-1);
     expect(snap.hearts).toBe(GameConfig.heartsPerLevel);
   });
 
@@ -99,9 +102,11 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     expect(snap.needsRevive).toBe(false);
   });
 
-  it('strict: hearts deplete then needsRevive; giveUp consumes stamina', () => {
+  it('strict: start spends stamina; giveUp does not spend again', () => {
     const session = freshSession(false);
-    let snap = session.applyDoubleTap(WRONG_CELL); // heart 1
+    let snap = session.getSnapshot();
+    expect(snap.stamina).toBe(GameConfig.staminaMax - GameConfig.staminaCostOnStart);
+    snap = session.applyDoubleTap(WRONG_CELL); // heart 1
     expect(snap.hearts).toBe(1);
     snap = session.applyDoubleTap(WRONG_CELL); // heart 0 → revive
     expect(snap.hearts).toBe(0);
@@ -112,7 +117,8 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     snap = session.giveUp();
     expect(snap.needsRevive).toBe(false);
     expect(snap.levelFailed).toBe(true);
-    expect(snap.stamina).toBe(staminaBefore - GameConfig.staminaCostOnFail);
+    expect(snap.stamina).toBe(staminaBefore);
+    expect(snap.levelFails).toBe(1);
   });
 
   it('strict: reviveWithAd restores hearts up to maxRevives', async () => {
@@ -121,10 +127,15 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     let snap = session.applyDoubleTap(WRONG_CELL);
     expect(snap.needsRevive).toBe(true);
 
+    const staminaBeforeRevive = snap.stamina;
+    const ticketsBefore = snap.tickets;
     snap = await session.reviveWithAd();
     expect(snap.needsRevive).toBe(false);
     expect(snap.hearts).toBe(GameConfig.heartsAfterRevive);
     expect(snap.revivesUsed).toBe(1);
+    // Revive restores hearts only. The reference stamina/coin chips are not product rewards.
+    expect(snap.stamina).toBe(staminaBeforeRevive);
+    expect(snap.tickets).toBe(ticketsBefore);
 
     session.applyDoubleTap(WRONG_CELL);
     snap = session.applyDoubleTap(WRONG_CELL);
@@ -136,6 +147,24 @@ describe('GameSession board modes (strict hearts / soft / stamina)', () => {
     snap = session.applyDoubleTap(WRONG_CELL);
     expect(snap.needsRevive).toBe(false);
     expect(snap.levelFailed).toBe(true);
+  });
+
+  it('retry clears exclude marks and starts a new attempt', () => {
+    const session = freshSession(false);
+    let snap = session.applyTap(2);
+    snap = session.applyTap(3);
+    expect(snap.board[2]).toBe('EXCLUDED');
+    expect(snap.board[3]).toBe('EXCLUDED');
+    session.applyDoubleTap(WRONG_CELL);
+    session.applyDoubleTap(WRONG_CELL);
+    snap = session.giveUp();
+    expect(snap.levelFailed).toBe(true);
+    expect(snap.board[2]).toBe('EXCLUDED');
+    const before = snap.attemptSeq;
+    snap = session.retryLevel();
+    expect(snap.levelFailed).toBe(false);
+    expect(snap.attemptSeq).toBe(before + 1);
+    expect(snap.board.every((cell) => cell === 'EMPTY')).toBe(true);
   });
 
   it('blocks start when stamina is 0', () => {

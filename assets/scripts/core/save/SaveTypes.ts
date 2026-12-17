@@ -16,15 +16,26 @@ export interface SaveDataV1 {
     updatedAt: number;
     hearts?: number;
     revivesUsed?: number;
+    /** Failed attempts already counted on this level. */
+    fails?: number;
+    /** Hearts deducted during this attempt. Used for the clear-star rating. */
+    heartsUsed?: number;
+  };
+  /** Survives a failed attempt so retries of the same level keep the star count. */
+  levelAttempt?: {
+    levelId: number;
+    fails: number;
   };
   economy: {
     tickets: number;
     pendingTicketRewards: number;
     rewardedLevelMilestones: number[];
     rewardedAchievementIds: string[];
-    /** Current stamina (lives for starting / failing levels). */
+    /** Current stamina. Spent when a fresh level attempt starts. */
     stamina: number;
     staminaMax: number;
+    /** Epoch ms when the current regen hour started. */
+    staminaRegenAt: number;
   };
   collection: {
     unlockedCatIds: string[];
@@ -51,6 +62,8 @@ export interface SaveDataV1 {
     regionPatternMode: number;
     language: string;
     clickPlacesCat: boolean;
+    /** Local preference only. No cloud backend is wired. */
+    cloudSync?: boolean;
   };
   adDay?: {
     day: string;
@@ -76,6 +89,7 @@ export function createDefaultSave(): SaveDataV1 {
       rewardedAchievementIds: [],
       stamina: GameConfig.staminaMax,
       staminaMax: GameConfig.staminaMax,
+      staminaRegenAt: Date.now(),
     },
     collection: {
       unlockedCatIds: ['cat_01'],
@@ -102,6 +116,7 @@ export function createDefaultSave(): SaveDataV1 {
       regionPatternMode: 1,
       language: 'zh-CN',
       clickPlacesCat: false,
+      cloudSync: false,
     },
   };
 }

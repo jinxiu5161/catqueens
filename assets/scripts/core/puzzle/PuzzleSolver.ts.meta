@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "805e5ee5-0905-57d5-821a-c5bbedda990a",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/puzzle/PuzzleSolver.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

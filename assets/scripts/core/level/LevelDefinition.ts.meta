@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "acb5280b-11d7-59c0-bf86-3c340b8d58ec",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/LevelDefinition.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

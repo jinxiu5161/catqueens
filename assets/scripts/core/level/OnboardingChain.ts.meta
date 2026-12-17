@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "313f888a-d1ed-5fbe-b908-2a56058cb4cc",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/OnboardingChain.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

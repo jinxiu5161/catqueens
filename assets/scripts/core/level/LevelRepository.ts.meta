@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "2ec4a3b2-1a6c-5d5f-92e2-2e70788d202f",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/level/LevelRepository.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}

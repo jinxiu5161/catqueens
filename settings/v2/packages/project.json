@@ -6,7 +6,8 @@
       "height": 1920,
       "fitWidth": true,
       "fitHeight": false
-    }
+    },
+    "startScene": "c0a71101-b001-4a11-8c01-000000000001"
   },
   "script": {
     "preserveSymlinks": true

@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "73cb565e-522f-508b-b84e-e1246e51171d",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/scripts/core/puzzle/index.js",
+    "importerSettings": 0,
+    "simulateGlobals": []
+  }
+}
