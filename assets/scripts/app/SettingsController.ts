@@ -24,8 +24,9 @@ import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
 
-function rowY(cardH: number, index: number, rowH: number): number {
-  return cardH / 2 - 28 * (cardH / (28 + 48 * 4 + 16)) - rowH / 2 - index * rowH;
+function rowY(cardH: number, index: number, rowH: number, rows: number): number {
+  const scale = cardH / (28 + 48 * rows + 16);
+  return cardH / 2 - 28 * scale - rowH / 2 - index * rowH;
 }
 
 @ccclass('SettingsController')
@@ -90,7 +91,7 @@ export class SettingsController extends Component {
     viewport.addComponent(Mask);
     ui.addChild(viewport);
 
-    const contentH = 760 * s;
+    const contentH = 520 * s;
     const content = new Node('SettingsContent');
     content.layer = ui.layer;
     content.addComponent(UITransform).setContentSize(size.width, contentH);
@@ -98,7 +99,8 @@ export class SettingsController extends Component {
     this.content = content;
     this.maxY = Math.max(0, (contentH - viewH) / 2);
     this.minY = -this.maxY;
-    content.setPosition(0, this.maxY, 0);
+    // Top of the list sits at the top of the viewport.
+    content.setPosition(0, -this.maxY, 0);
 
     const save = saveService.load();
     let y = contentH / 2 - 28 * s;
@@ -107,14 +109,12 @@ export class SettingsController extends Component {
     label(content, 'En', 'SETTINGS', -contentW / 2 + 70 * s, y, 11 * s, true, '#A63E28', 200 * s, 'left');
 
     const rowH = 48 * s;
-    const gameH = 28 * s + rowH * 4 + 16 * s;
+    const gameH = 28 * s + rowH * 2 + 16 * s;
     y -= 16 * s + gameH / 2;
     const game = card(content, 'Game', 0, y, contentW, gameH, 20 * s);
     label(game, 'H', '游戏设置', -contentW / 2 + 70 * s, gameH / 2 - 18 * s, 13 * s, true, '#A63E28', 160 * s, 'left');
-    this.settingRow(game, '音效', rowY(gameH, 0, rowH), contentW, s, save.settings.sfx, () => this.flip('sfx'));
-    this.settingRow(game, '背景音乐', rowY(gameH, 1, rowH), contentW, s, save.settings.bgm, () => this.flip('bgm'));
-    this.settingRow(game, '震动反馈', rowY(gameH, 2, rowH), contentW, s, save.settings.haptic, () => this.flip('haptic'));
-    const langY = rowY(gameH, 3, rowH);
+    this.settingRow(game, '震动反馈', rowY(gameH, 0, rowH, 2), contentW, s, save.settings.haptic, () => this.flip('haptic'));
+    const langY = rowY(gameH, 1, rowH, 2);
     label(game, 'Lang', '游戏语言', -contentW / 2 + 90 * s, langY, 15 * s, false, '#30221C', 180 * s, 'left');
     const lang = button(game, 'LangBtn', '', contentW / 2 - 80 * s, langY, 140 * s, 32 * s, '#FFFCF7', '#775849', () => {
       const next = saveService.load();
@@ -125,13 +125,12 @@ export class SettingsController extends Component {
     label(lang, 'LangVal', save.settings.language === 'en' ? 'English' : '简体中文', -8 * s, 0, 13 * s, false, '#775849', 100 * s, 'right');
     icon(lang, 'menuNext', 52 * s, 0, 16 * s);
 
-    const accountH = 28 * s + rowH * 3 + 16 * s;
+    const accountH = 28 * s + rowH * 2 + 16 * s;
     y -= gameH / 2 + 12 * s + accountH / 2;
     const account = card(content, 'Account', 0, y, contentW, accountH, 20 * s);
     label(account, 'H', '账号与数据', -contentW / 2 + 78 * s, accountH / 2 - 18 * s, 13 * s, true, '#A63E28', 180 * s, 'left');
-    this.settingRow(account, '云存档同步', rowY(accountH, 0, rowH), contentW, s, !!save.settings.cloudSync, () => this.flipCloud());
-    this.linkRow(account, '隐私政策', rowY(accountH, 1, rowH), contentW, s, () => this.say('隐私政策尚未接入'));
-    this.linkRow(account, '用户协议', rowY(accountH, 2, rowH), contentW, s, () => this.say('用户协议尚未接入'));
+    this.linkRow(account, '隐私政策', rowY(accountH, 0, rowH, 2), contentW, s, () => this.say('隐私政策尚未接入'));
+    this.linkRow(account, '用户协议', rowY(accountH, 1, rowH, 2), contentW, s, () => this.say('用户协议尚未接入'));
 
     const aboutH = 28 * s + rowH + 12 * s;
     y -= accountH / 2 + 12 * s + aboutH / 2;
@@ -140,10 +139,7 @@ export class SettingsController extends Component {
     label(about, 'Ver', '版本信息', -contentW / 2 + 90 * s, -6 * s, 15 * s, false, '#30221C', 180 * s, 'left');
     label(about, 'Num', 'v1.0.0', contentW / 2 - 70 * s, -6 * s, 13 * s, true, '#775849', 120 * s, 'right');
 
-    y -= aboutH / 2 + 12 * s + 25 * s;
-    button(content, 'Logout', '退出登录', 0, y, contentW, 49 * s, '#FFFCF7', '#A63E28', () =>
-      this.say('退出登录尚未接入'), 14 * s, '#E5C2B3');
-    y -= 36 * s;
+    y -= aboutH / 2 + 28 * s;
     label(content, 'Copy', '© 2026 Cat Queens', 0, y, 11 * s, true, '#775849', 280 * s);
 
     this.note = stubNote(ui, '');
@@ -181,19 +177,11 @@ export class SettingsController extends Component {
     this.scheduleOnce(() => this.rebuild(), 0);
   }
 
-  private flip(key: 'sfx' | 'bgm' | 'haptic'): void {
+  private flip(key: 'haptic'): void {
     const save = saveService.load();
     save.settings[key] = !save.settings[key];
     saveService.save(save);
     this.scheduleRebuild();
-  }
-
-  private flipCloud(): void {
-    const save = saveService.load();
-    save.settings.cloudSync = !save.settings.cloudSync;
-    saveService.save(save);
-    this.scheduleRebuild();
-    this.scheduleOnce(() => this.say('云存档同步仅保存在本地，尚未连接服务器'), 0);
   }
 
   private say(text: string): void {
@@ -208,7 +196,9 @@ export class SettingsController extends Component {
   private onDragMove(e: EventTouch): void {
     if (!this.content) return;
     const dy = e.getUILocation().y - this.dragY;
-    const next = Math.max(this.minY, Math.min(this.maxY, this.contentY + dy));
+    const low = Math.min(this.minY, this.maxY);
+    const high = Math.max(this.minY, this.maxY);
+    const next = Math.max(low, Math.min(high, this.contentY + dy));
     this.content.setPosition(0, next, 0);
   }
 }
