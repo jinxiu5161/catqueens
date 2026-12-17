@@ -12,7 +12,13 @@ import { platformService } from '../../core/platform/PlatformService';
 import { grantStamina } from '../../core/meta/StaminaClock';
 import { saveService } from '../../core/save/SaveService';
 import type { SaveDataV1 } from '../../core/save/SaveTypes';
-import { i18n } from '../../core/localization/I18n';
+import { mountUiSlice } from '../UiSpriteMount';
+import type { UiSliceKey } from '../UiSlices';
+
+/** Figma menu frames are 390 wide. Game design width is 1080. */
+export function menuScale(): number {
+  return view.getVisibleSize().width / 390;
+}
 
 export function hex(c: string): Color {
   const out = new Color();
@@ -29,14 +35,6 @@ export function paintCreamDots(parent: Node): void {
   g.fillColor = hex('#FBF6ED');
   g.rect(-size.width / 2, -size.height / 2, size.width, size.height);
   g.fill();
-  g.fillColor = new Color(232, 214, 190, 90);
-  const step = 36;
-  for (let y = -size.height / 2; y < size.height / 2; y += step) {
-    for (let x = -size.width / 2; x < size.width / 2; x += step) {
-      g.circle(x + ((Math.round(y / step) % 2) * step) / 2, y, 2.2);
-      g.fill();
-    }
-  }
   parent.addChild(bg);
 }
 
@@ -50,11 +48,11 @@ export function label(
   bold: boolean,
   color: string,
   width = 640,
-  align: 'left' | 'center' = 'center',
+  align: 'left' | 'center' | 'right' = 'center',
 ): Label {
   const n = new Node(name);
   n.layer = parent.layer;
-  n.addComponent(UITransform).setContentSize(width, size + 16);
+  n.addComponent(UITransform).setContentSize(width, size + 18);
   n.setPosition(x, y, 0);
   const lab = n.addComponent(Label);
   lab.string = text;
@@ -62,11 +60,22 @@ export function label(
   lab.lineHeight = size + 8;
   lab.isBold = bold;
   lab.color = hex(color);
-  lab.horizontalAlign = align === 'left' ? Label.HorizontalAlign.LEFT : Label.HorizontalAlign.CENTER;
+  lab.horizontalAlign =
+    align === 'left'
+      ? Label.HorizontalAlign.LEFT
+      : align === 'right'
+        ? Label.HorizontalAlign.RIGHT
+        : Label.HorizontalAlign.CENTER;
   lab.verticalAlign = Label.VerticalAlign.CENTER;
   lab.overflow = Label.Overflow.SHRINK;
   parent.addChild(n);
   return lab;
+}
+
+export function icon(parent: Node, key: UiSliceKey, x: number, y: number, w: number, h = w): Node {
+  const n = mountUiSlice(parent, key, x, y, w, key);
+  n.getComponent(UITransform)?.setContentSize(w, h);
+  return n;
 }
 
 export function button(
@@ -80,6 +89,8 @@ export function button(
   fill: string,
   textColor: string,
   cb: () => void,
+  radius = 16,
+  stroke = '#EADCCB',
 ): Node {
   const n = new Node(name);
   n.layer = parent.layer;
@@ -87,29 +98,45 @@ export function button(
   n.setPosition(x, y, 0);
   const g = n.addComponent(Graphics);
   g.fillColor = hex(fill);
-  g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+  g.roundRect(-w / 2, -h / 2, w, h, radius);
   g.fill();
-  g.strokeColor = hex('#E7D3BA');
-  g.lineWidth = 3;
-  g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+  g.strokeColor = hex(stroke);
+  g.lineWidth = 2;
+  g.roundRect(-w / 2, -h / 2, w, h, radius);
   g.stroke();
   const btn = n.addComponent(Button);
   btn.transition = Button.Transition.SCALE;
   n.on(Button.EventType.CLICK, cb, parent);
-  label(n, 'Label', text, 0, 0, 34, true, textColor, w - 24);
+  if (text) label(n, 'Label', text, 0, 0, Math.round(h * 0.36), true, textColor, w - 28);
   parent.addChild(n);
   return n;
 }
 
-export function card(parent: Node, name: string, x: number, y: number, w: number, h: number): Node {
+export function card(
+  parent: Node,
+  name: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius = 20,
+  fill = '#FFFCF7',
+  stroke = '#EADCCB',
+): Node {
   const n = new Node(name);
   n.layer = parent.layer;
   n.addComponent(UITransform).setContentSize(w, h);
   n.setPosition(x, y, 0);
   const g = n.addComponent(Graphics);
-  g.fillColor = hex('#FFFDF8');
-  g.roundRect(-w / 2, -h / 2, w, h, 28);
+  g.fillColor = hex(fill);
+  g.roundRect(-w / 2, -h / 2, w, h, radius);
   g.fill();
+  if (stroke) {
+    g.strokeColor = hex(stroke);
+    g.lineWidth = 2;
+    g.roundRect(-w / 2, -h / 2, w, h, radius);
+    g.stroke();
+  }
   parent.addChild(n);
   return n;
 }
@@ -120,37 +147,45 @@ export interface HudHandles {
   refresh: () => void;
 }
 
-/** Top stamina + ticket pills. Tickets stand in for the mock coin count; the game has no coin wallet. */
+/** Top stamina + ticket pills. Tickets stand in for the mock coin count. */
 export function mountHud(
   parent: Node,
   opts: { back?: () => void; music?: boolean; onChanged?: () => void },
 ): HudHandles {
   const size = view.getVisibleSize();
-  const top = size.height / 2 - 120;
-  const left = -size.width / 2 + 48;
+  const s = menuScale();
+  const top = size.height / 2 - 52 * s;
+  const left = -size.width / 2 + 24 * s;
 
-  const staminaPill = card(parent, 'StaminaPill', left + 150, top, 280, 72);
-  const stamina = label(staminaPill, 'N', '', -20, 0, 30, true, '#8A5A32', 140);
-  button(staminaPill, 'Plus', '+', 96, 0, 52, 52, '#3CB86A', '#FFFFFF', () => {
+  const staminaW = 118 * s;
+  const staminaPill = card(parent, 'StaminaPill', left + staminaW / 2, top, staminaW, 36 * s, 99);
+  icon(staminaPill, 'menuBolt', -staminaW / 2 + 18 * s, 0, 16 * s);
+  const stamina = label(staminaPill, 'N', '', -4 * s, 0, 13 * s, true, '#30221C', 52 * s);
+  const plus = button(staminaPill, 'Plus', '', staminaW / 2 - 18 * s, 0, 22 * s, 22 * s, '#37754D', '#FFFFFF', () => {
     void buyStaminaPack().then(() => {
       hud.refresh();
       opts.onChanged?.();
     });
-  });
+  }, 99, '#37754D');
+  icon(plus, 'menuPlus', 0, 0, 13 * s);
 
-  const coinPill = card(parent, 'CoinPill', left + 430, top, 200, 72);
-  const coins = label(coinPill, 'N', '', 16, 0, 30, true, '#8A5A32', 120);
+  const coinW = 72 * s;
+  const coinPill = card(parent, 'CoinPill', left + staminaW + 8 * s + coinW / 2, top, coinW, 36 * s, 99);
+  icon(coinPill, 'menuCoin', -coinW / 2 + 18 * s, 0, 16 * s);
+  const coins = label(coinPill, 'N', '', 10 * s, 0, 13 * s, true, '#30221C', 36 * s);
 
   if (opts.music) {
-    button(parent, 'Music', '♪', size.width / 2 - 70, top, 64, 64, '#FFFDF8', '#8A5A32', () => {
+    const music = button(parent, 'Music', '', size.width / 2 - 24 * s - 22 * s, top, 44 * s, 44 * s, '#FFFCF7', '#30221C', () => {
       const save = saveService.load();
       save.settings.bgm = !save.settings.bgm;
       saveService.save(save);
       hud.refresh();
-    });
+    }, 99);
+    icon(music, 'menuMusic', 0, 0, 19 * s);
   }
   if (opts.back) {
-    button(parent, 'Back', '‹', size.width / 2 - 70, top, 64, 64, '#FFFDF8', '#8A5A32', opts.back);
+    const back = button(parent, 'Back', '', size.width / 2 - 24 * s - 22 * s, top, 44 * s, 44 * s, '#FFFCF7', '#30221C', opts.back, 99);
+    icon(back, 'menuBack', 0, 0, 19 * s);
   }
 
   const hud: HudHandles = {
@@ -158,8 +193,8 @@ export function mountHud(
     coins,
     refresh: () => {
       const save = saveService.load();
-      stamina.string = `⚡ ${save.economy.stamina}/${save.economy.staminaMax}`;
-      coins.string = `● ${save.economy.tickets}`;
+      stamina.string = `${save.economy.stamina}/${save.economy.staminaMax}`;
+      coins.string = `${save.economy.tickets}`;
     },
   };
   hud.refresh();
@@ -183,49 +218,36 @@ export async function buyStaminaPack(): Promise<boolean> {
 }
 
 export function progressBar(parent: Node, x: number, y: number, w: number, ratio: number): void {
+  const s = menuScale();
+  const h = 7 * s;
   const n = new Node('Bar');
   n.layer = parent.layer;
-  n.addComponent(UITransform).setContentSize(w, 18);
+  n.addComponent(UITransform).setContentSize(w, h);
   n.setPosition(x, y, 0);
   const g = n.addComponent(Graphics);
-  g.fillColor = hex('#F3E6D4');
-  g.roundRect(-w / 2, -9, w, 18, 9);
+  g.fillColor = hex('#F8EDDF');
+  g.roundRect(-w / 2, -h / 2, w, h, h / 2);
   g.fill();
   const fill = Math.max(0, Math.min(1, ratio)) * w;
-  if (fill > 8) {
-    g.fillColor = hex('#E08A4A');
-    g.roundRect(-w / 2, -9, fill, 18, 9);
+  if (fill > 2) {
+    g.fillColor = hex('#A63E28');
+    g.roundRect(-w / 2, -h / 2, fill, h, h / 2);
     g.fill();
   }
   parent.addChild(n);
 }
 
-export function toggleRow(
-  parent: Node,
-  name: string,
-  title: string,
-  x: number,
-  y: number,
-  on: boolean,
-  cb: () => void,
-): void {
-  label(parent, `${name}T`, title, x - 180, y, 30, true, '#4A3728', 280, 'left');
-  const knobX = on ? 28 : -28;
-  const n = button(parent, name, '', x + 300, y, 92, 52, on ? '#7BC67E' : '#E4DDD4', '#FFFFFF', cb);
-  const g = n.getComponent(Graphics);
-  if (g) {
-    g.fillColor = hex('#FFFFFF');
-    g.circle(knobX, 0, 18);
-    g.fill();
-  }
+export function toggleIcon(parent: Node, x: number, y: number, on: boolean, cb: () => void): Node {
+  const s = menuScale();
+  const n = button(parent, on ? 'On' : 'Off', '', x, y, 44 * s, 25 * s, '#00000000', '#FFFFFF', cb, 12, '#00000000');
+  icon(n, on ? 'menuToggleOn' : 'menuToggleOff', 0, 0, 44 * s, 25 * s);
+  return n;
 }
 
 export function stubNote(parent: Node, text: string): Label {
-  return label(parent, 'Stub', text, 0, -view.getVisibleSize().height / 2 + 70, 24, false, '#A07850', 800);
+  return label(parent, 'Stub', text, 0, -view.getVisibleSize().height / 2 + 48, 22, false, '#775849', 800);
 }
 
 export function readSave(): SaveDataV1 {
   return saveService.load();
 }
-
-void i18n;

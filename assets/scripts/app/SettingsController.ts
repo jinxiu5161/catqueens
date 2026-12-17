@@ -16,11 +16,17 @@ import {
   mountHud,
   paintCreamDots,
   stubNote,
-  toggleRow,
+  icon,
+  menuScale,
+  toggleIcon,
 } from '../ui/menu/MenuShell';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
+
+function rowY(cardH: number, index: number, rowH: number): number {
+  return cardH / 2 - 28 * (cardH / (28 + 48 * 4 + 16)) - rowH / 2 - index * rowH;
+}
 
 @ccclass('SettingsController')
 export class SettingsController extends Component {
@@ -74,15 +80,17 @@ export class SettingsController extends Component {
     paintCreamDots(ui);
     mountHud(ui, { back: () => SceneRouter.load('MainMenu') });
 
-    const viewH = Math.max(640, size.height - 280);
+    const s = menuScale();
+    const contentW = size.width - 48 * s;
+    const viewH = Math.max(480, size.height - 150 * s);
     const viewport = new Node('SettingsScroll');
     viewport.layer = ui.layer;
     viewport.addComponent(UITransform).setContentSize(size.width, viewH);
-    viewport.setPosition(0, -80, 0);
+    viewport.setPosition(0, -70 * s, 0);
     viewport.addComponent(Mask);
     ui.addChild(viewport);
 
-    const contentH = 1280;
+    const contentH = 760 * s;
     const content = new Node('SettingsContent');
     content.layer = ui.layer;
     content.addComponent(UITransform).setContentSize(size.width, contentH);
@@ -92,61 +100,81 @@ export class SettingsController extends Component {
     this.minY = -this.maxY;
     content.setPosition(0, this.maxY, 0);
 
-    const top = contentH / 2 - 70;
-    label(content, 'Title', '设置', -280, top, 64, true, '#3A2A22', 300, 'left');
-    label(content, 'En', 'SETTINGS', -280, top - 64, 24, true, '#C4A484', 300, 'left');
-
     const save = saveService.load();
-    const gameY = top - 280;
-    const game = card(content, 'Game', 0, gameY, 860, 360);
-    label(game, 'H', '游戏设置', -300, 140, 26, true, '#A07850', 240, 'left');
-    toggleRow(game, 'Sfx', '音效', -40, 70, save.settings.sfx, () => this.flip('sfx'));
-    toggleRow(game, 'Bgm', '背景音乐', -40, 0, save.settings.bgm, () => this.flip('bgm'));
-    toggleRow(game, 'Hap', '震动反馈', -40, -70, save.settings.haptic, () => this.flip('haptic'));
-    label(game, 'Lang', '游戏语言', -220, -140, 30, true, '#4A3728', 280, 'left');
-    button(
-      game,
-      'LangBtn',
-      save.settings.language === 'en' ? 'English ›' : '简体中文 ›',
-      250,
-      -140,
-      220,
-      56,
-      '#FFF8EE',
-      '#8A5A32',
-      () => {
-        const next = saveService.load();
-        next.settings.language = next.settings.language === 'en' ? 'zh-CN' : 'en';
-        saveService.save(next);
-        this.scheduleRebuild();
-      },
-    );
+    let y = contentH / 2 - 28 * s;
+    label(content, 'Title', '设置', -contentW / 2 + 80 * s, y, 34 * s, true, '#30221C', 200 * s, 'left');
+    y -= 28 * s;
+    label(content, 'En', 'SETTINGS', -contentW / 2 + 70 * s, y, 11 * s, true, '#A63E28', 200 * s, 'left');
 
-    const accountY = gameY - 340;
-    const account = card(content, 'Account', 0, accountY, 860, 280);
-    label(account, 'H', '账号与数据', -300, 100, 26, true, '#A07850', 240, 'left');
-    toggleRow(account, 'Cloud', '云存档同步', -40, 30, !!save.settings.cloudSync, () => this.flipCloud());
-    button(account, 'Privacy', '隐私政策 ›', 0, -40, 760, 64, '#FFF8EE', '#4A3728', () =>
-      this.say('隐私政策尚未接入'),
-    );
-    button(account, 'Terms', '用户协议 ›', 0, -110, 760, 64, '#FFF8EE', '#4A3728', () =>
-      this.say('用户协议尚未接入'),
-    );
+    const rowH = 48 * s;
+    const gameH = 28 * s + rowH * 4 + 16 * s;
+    y -= 16 * s + gameH / 2;
+    const game = card(content, 'Game', 0, y, contentW, gameH, 20 * s);
+    label(game, 'H', '游戏设置', -contentW / 2 + 70 * s, gameH / 2 - 18 * s, 13 * s, true, '#A63E28', 160 * s, 'left');
+    this.settingRow(game, '音效', rowY(gameH, 0, rowH), contentW, s, save.settings.sfx, () => this.flip('sfx'));
+    this.settingRow(game, '背景音乐', rowY(gameH, 1, rowH), contentW, s, save.settings.bgm, () => this.flip('bgm'));
+    this.settingRow(game, '震动反馈', rowY(gameH, 2, rowH), contentW, s, save.settings.haptic, () => this.flip('haptic'));
+    const langY = rowY(gameH, 3, rowH);
+    label(game, 'Lang', '游戏语言', -contentW / 2 + 90 * s, langY, 15 * s, false, '#30221C', 180 * s, 'left');
+    const lang = button(game, 'LangBtn', '', contentW / 2 - 80 * s, langY, 140 * s, 32 * s, '#FFFCF7', '#775849', () => {
+      const next = saveService.load();
+      next.settings.language = next.settings.language === 'en' ? 'zh-CN' : 'en';
+      saveService.save(next);
+      this.scheduleRebuild();
+    }, 8, '#FFFCF7');
+    label(lang, 'LangVal', save.settings.language === 'en' ? 'English' : '简体中文', -8 * s, 0, 13 * s, false, '#775849', 100 * s, 'right');
+    icon(lang, 'menuNext', 52 * s, 0, 16 * s);
 
-    const aboutY = accountY - 220;
-    const about = card(content, 'About', 0, aboutY, 860, 120);
-    label(about, 'H', '关于', -300, 28, 26, true, '#A07850', 200, 'left');
-    label(about, 'Ver', '版本信息', -180, -16, 30, true, '#4A3728', 240, 'left');
-    label(about, 'Num', 'v1.0.0', 280, -16, 28, true, '#C4A484', 160);
+    const accountH = 28 * s + rowH * 3 + 16 * s;
+    y -= gameH / 2 + 12 * s + accountH / 2;
+    const account = card(content, 'Account', 0, y, contentW, accountH, 20 * s);
+    label(account, 'H', '账号与数据', -contentW / 2 + 78 * s, accountH / 2 - 18 * s, 13 * s, true, '#A63E28', 180 * s, 'left');
+    this.settingRow(account, '云存档同步', rowY(accountH, 0, rowH), contentW, s, !!save.settings.cloudSync, () => this.flipCloud());
+    this.linkRow(account, '隐私政策', rowY(accountH, 1, rowH), contentW, s, () => this.say('隐私政策尚未接入'));
+    this.linkRow(account, '用户协议', rowY(accountH, 2, rowH), contentW, s, () => this.say('用户协议尚未接入'));
 
-    button(content, 'Logout', '退出登录', 0, aboutY - 150, 860, 96, '#FFF8EE', '#C46A6A', () =>
-      this.say('退出登录尚未接入'),
-    );
-    label(content, 'Copy', '© 2026 Cat Queens', 0, aboutY - 230, 22, false, '#C4B29A', 500);
+    const aboutH = 28 * s + rowH + 12 * s;
+    y -= accountH / 2 + 12 * s + aboutH / 2;
+    const about = card(content, 'About', 0, y, contentW, aboutH, 20 * s);
+    label(about, 'H', '关于', -contentW / 2 + 50 * s, aboutH / 2 - 18 * s, 13 * s, true, '#A63E28', 120 * s, 'left');
+    label(about, 'Ver', '版本信息', -contentW / 2 + 90 * s, -6 * s, 15 * s, false, '#30221C', 180 * s, 'left');
+    label(about, 'Num', 'v1.0.0', contentW / 2 - 70 * s, -6 * s, 13 * s, true, '#775849', 120 * s, 'right');
+
+    y -= aboutH / 2 + 12 * s + 25 * s;
+    button(content, 'Logout', '退出登录', 0, y, contentW, 49 * s, '#FFFCF7', '#A63E28', () =>
+      this.say('退出登录尚未接入'), 14 * s, '#E5C2B3');
+    y -= 36 * s;
+    label(content, 'Copy', '© 2026 Cat Queens', 0, y, 11 * s, true, '#775849', 280 * s);
 
     this.note = stubNote(ui, '');
     ui.on(Node.EventType.TOUCH_START, this.onDragStart, this);
     ui.on(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
+  }
+
+  private settingRow(
+    parent: Node,
+    title: string,
+    y: number,
+    contentW: number,
+    s: number,
+    on: boolean,
+    cb: () => void,
+  ): void {
+    label(parent, title, title, -contentW / 2 + 90 * s, y, 15 * s, false, '#30221C', 200 * s, 'left');
+    toggleIcon(parent, contentW / 2 - 40 * s, y, on, cb);
+  }
+
+  private linkRow(
+    parent: Node,
+    title: string,
+    y: number,
+    contentW: number,
+    s: number,
+    cb: () => void,
+  ): void {
+    const row = button(parent, title, '', 0, y, contentW - 8 * s, 40 * s, '#FFFCF7', '#30221C', cb, 8, '#FFFCF7');
+    label(row, 'T', title, -contentW / 2 + 90 * s, 0, 15 * s, false, '#30221C', 200 * s, 'left');
+    icon(row, 'menuNext', contentW / 2 - 36 * s, 0, 16 * s);
   }
 
   private scheduleRebuild(): void {

@@ -11,8 +11,15 @@ import {
 import { catBookService } from '../core/meta/CatBookService';
 import { CocosStorageAdapter } from '../core/save/CocosStorageAdapter';
 import { saveService } from '../core/save/SaveService';
-import { mountUiSlice } from '../ui/UiSpriteMount';
-import { card, label, mountHud, paintCreamDots, progressBar } from '../ui/menu/MenuShell';
+import {
+  card,
+  icon,
+  label,
+  menuScale,
+  mountHud,
+  paintCreamDots,
+  progressBar,
+} from '../ui/menu/MenuShell';
 import { SceneRouter } from './SceneRouter';
 
 const { ccclass } = _decorator;
@@ -28,11 +35,11 @@ const NAMES: Array<[string, string, string]> = [
   ['银渐层', 'SILVER', '稀有'],
 ];
 
-const RARITY_COLOR: Record<string, string> = {
-  传说: '#E0A020',
-  稀有: '#5AAA62',
-  普通: '#7AA0C4',
-  史诗: '#9A78C4',
+const RARITY: Record<string, { bg: string; fg: string }> = {
+  传说: { bg: '#FAE8C4', fg: '#815008' },
+  稀有: { bg: '#E5F2E8', fg: '#2F6B3C' },
+  普通: { bg: '#E8EFF1', fg: '#32647C' },
+  史诗: { bg: '#F0E8F6', fg: '#6B4A8A' },
 };
 
 @ccclass('CatBookController')
@@ -59,57 +66,70 @@ export class CatBookController extends Component {
     paintCreamDots(root);
     mountHud(root, { back: () => SceneRouter.load('MainMenu') });
 
-    label(root, 'Title', '猫咪图鉴', -180, 620, 64, true, '#3A2A22', 520, 'left');
+    const s = menuScale();
+    const contentW = size.width - 48 * s;
     const cats = catBookService.list();
     const owned = save.collection.unlockedCatIds.length;
-    label(root, 'En', `CAT COLLECTION · ${cats.length} CATS`, -80, 555, 24, true, '#C4A484', 640, 'left');
+    let y = size.height / 2 - 24 * s - 36 * s - 16 * s - 10 * s;
+    y -= 22 * s;
+    label(root, 'Title', '猫咪图鉴', -contentW / 2 + 160 * s, y, 34 * s, true, '#30221C', 320 * s, 'left');
+    y -= 28 * s;
+    label(root, 'En', `CAT COLLECTION · ${cats.length} CATS`, -contentW / 2 + 170 * s, y, 11 * s, true, '#A63E28', 360 * s, 'left');
+    y -= 16 * s + 36 * s;
+    const prog = card(root, 'Prog', 0, y, contentW, 72 * s, 20 * s);
+    label(prog, 'PT', '收集进度', -contentW / 2 + 120 * s, 14 * s, 15 * s, true, '#30221C', 200 * s, 'left');
+    label(prog, 'PN', `${owned} / ${cats.length}`, contentW / 2 - 70 * s, 14 * s, 16 * s, true, '#A63E28', 120 * s, 'right');
+    progressBar(prog, 0, -16 * s, contentW - 32 * s, owned / Math.max(1, cats.length));
 
-    const prog = card(root, 'Prog', 0, 450, 860, 120);
-    label(prog, 'PT', '收集进度', -250, 22, 28, true, '#3A2A22', 280, 'left');
-    label(prog, 'PN', `${owned} / ${cats.length}`, 280, 22, 28, true, '#C46A6A', 180);
-    progressBar(prog, 0, -24, 760, owned / Math.max(1, cats.length));
-
+    const viewTop = y - 36 * s - 16 * s;
+    const viewBottom = -size.height / 2 + 24 * s;
+    const viewH = Math.max(200, viewTop - viewBottom);
     const viewport = new Node('Viewport');
     viewport.layer = root.layer;
-    viewport.addComponent(UITransform).setContentSize(900, 980);
-    viewport.setPosition(0, -80, 0);
+    viewport.addComponent(UITransform).setContentSize(contentW, viewH);
+    viewport.setPosition(0, (viewTop + viewBottom) / 2, 0);
     viewport.addComponent(Mask);
     root.addChild(viewport);
     this.viewport = viewport;
 
+    const gap = 10 * s;
+    const cellW = (contentW - gap) / 2;
+    const cellH = 123 * s;
+    const rows = Math.ceil(cats.length / 2);
+    const contentH = rows * (cellH + gap);
     const content = new Node('Content');
     content.layer = root.layer;
-    const rows = Math.ceil(cats.length / 2);
-    const contentH = rows * 280 + 40;
-    content.addComponent(UITransform).setContentSize(900, contentH);
+    content.addComponent(UITransform).setContentSize(contentW, contentH);
     viewport.addChild(content);
     this.content = content;
-    this.maxY = 0;
-    this.minY = Math.min(0, 980 - contentH);
+    this.maxY = Math.max(0, (contentH - viewH) / 2);
+    this.minY = -this.maxY;
     content.setPosition(0, this.maxY, 0);
 
     cats.forEach((cat, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const x = col === 0 ? -220 : 220;
-      const y = contentH / 2 - 150 - row * 280;
+      const x = col === 0 ? -cellW / 2 - gap / 2 : cellW / 2 + gap / 2;
+      const cy = contentH / 2 - cellH / 2 - row * (cellH + gap);
       const unlocked = save.collection.unlockedCatIds.includes(cat.id);
       const meta = NAMES[i] ?? [`小猫 ${i + 1}`, `CAT ${i + 1}`, i % 5 === 0 ? '传说' : '普通'];
-      const cell = card(content, cat.id, x, y, 400, 250);
-      const art = mountUiSlice(cell, 'placeCat', 0, 28, 150, `${cat.id}-art`);
+      const cell = card(content, cat.id, x, cy, cellW, cellH, 16 * s);
+      const art = icon(cell, 'menuHeroCat', 0, 16 * s, 76 * s, 75 * s);
       if (!unlocked) {
         const op = art.addComponent(UIOpacity);
-        op.opacity = 70;
+        op.opacity = 84;
+        const lock = card(cell, 'Lock', 0, -8 * s, 25 * s, 25 * s, 99, '#FFFCF7');
+        icon(lock, 'menuLock', 0, 0, 14 * s);
       }
-      label(cell, 'R', meta[2]!, -140, 95, 20, true, RARITY_COLOR[meta[2]!] ?? '#8A6A48', 90);
-      label(cell, 'CN', unlocked ? meta[0]! : '未解锁', 0, -78, 30, true, '#3A2A22', 300);
-      label(cell, 'EN', unlocked ? meta[1]! : 'LOCKED', 0, -112, 18, true, '#C4A484', 300);
+      const tone = RARITY[meta[2]!] ?? RARITY['普通']!;
+      const tag = card(cell, 'Tag', -cellW / 2 + 28 * s, cellH / 2 - 16 * s, 46 * s, 20 * s, 99, tone.bg, '');
+      label(tag, 'R', meta[2]!, 0, 0, 11 * s, true, tone.fg, 42 * s);
+      label(cell, 'CN', unlocked ? meta[0]! : '未解锁', 0, -cellH / 2 + 28 * s, 13 * s, true, '#30221C', cellW - 16 * s);
+      label(cell, 'EN', unlocked ? meta[1]! : 'LOCKED', 0, -cellH / 2 + 12 * s, 10 * s, true, '#775849', cellW - 16 * s);
     });
 
     viewport.on(Node.EventType.TOUCH_START, this.onDragStart, this);
     viewport.on(Node.EventType.TOUCH_MOVE, this.onDragMove, this);
-
-    label(root, 'Hint', '向下滚动查看更多 · 未解锁的猫会显示为暗色', 0, -size.height / 2 + 56, 22, false, '#A07850', 860);
   }
 
   onDestroy(): void {

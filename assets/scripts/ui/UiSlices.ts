@@ -28,6 +28,25 @@ export const UI_SLICES = {
   iconNext: 'ui/icon-next',
   /** Full frame reference export (not for in-game UI). */
   frameExport: 'ui/frame-export',
+  menuHeroCat: 'ui/menu-hero-cat',
+  menuBolt: 'ui/menu-bolt',
+  menuPlus: 'ui/menu-plus',
+  menuCoin: 'ui/menu-coin',
+  menuMusic: 'ui/menu-music',
+  menuCircle: 'ui/menu-circle',
+  menuRing: 'ui/menu-ring',
+  menuSparkA: 'ui/menu-spark-a',
+  menuSparkB: 'ui/menu-spark-b',
+  menuSparkC: 'ui/menu-spark-c',
+  menuSparkD: 'ui/menu-spark-d',
+  menuPlay: 'ui/menu-play',
+  menuBook: 'ui/menu-book',
+  menuSliders: 'ui/menu-sliders',
+  menuBack: 'ui/menu-back',
+  menuLock: 'ui/menu-lock',
+  menuToggleOn: 'ui/menu-toggle-on',
+  menuToggleOff: 'ui/menu-toggle-off',
+  menuNext: 'ui/menu-next',
 } as const;
 
 export type UiSliceKey = keyof typeof UI_SLICES;
